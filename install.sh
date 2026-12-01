@@ -92,6 +92,17 @@ step_yay(){
   command -v yay >/dev/null && ok "yay installé" || { err "yay introuvable après build"; exit 1; }
 }
 
+# multilib (paquets 32 bits des jeux : lib32-gamemode, lib32-mangohud…) : désactivé sur un Arch neuf
+enable_multilib(){
+  if grep -q '^\[multilib\]' /etc/pacman.conf; then ok "Dépôt multilib déjà actif"; return; fi
+  if sudo sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /etc/pacman.conf \
+     && grep -q '^\[multilib\]' /etc/pacman.conf && sudo pacman -Sy >>"$LOG" 2>&1; then
+    ok "Dépôt multilib activé"
+  else
+    warn "multilib non activé : décommente [multilib] dans /etc/pacman.conf (paquets lib32 en échec sinon)"
+  fi
+}
+
 # lit une liste (ignore # et lignes vides) -> stdout
 read_list(){ grep -vE '^\s*#|^\s*$' "$1" 2>/dev/null | sed 's/#.*//' | awk '{$1=$1};1'; }
 
@@ -362,6 +373,7 @@ main(){
   if ask "Installer les paquets (officiels + AUR) ?"; then
     step_yay
     section "Paquets — dépôts officiels"
+    enable_multilib
     install_pkgs pkglist-pacman.txt "Dépôts officiels"
     section "Paquets — AUR"
     install_pkgs pkglist-aur.txt "AUR"
