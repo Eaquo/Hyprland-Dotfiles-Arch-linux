@@ -18,3 +18,9 @@ output_path = "~/.cache/matugen/game_launcher_colors.json"
 # color11 = accent (primary), color8 = texte atténué (outline), color4 = alertes (error)
 input_path  = "~/.config/matugen/templates/quickbar.json"
 output_path = "~/.cache/matugen/quickbar_colors.json"
+
+[templates.millennium]
+# Steam (Millennium › Material-Theme, Color = « Matugen ») — modèle fourni par le thème (matugentemplate.css).
+# Matugen tourne à chaque fond d'écran (~/.config/hypr/scripts/set-wallpaper.sh), même si Quick-Bar est sur wallust.
+input_path  = "/home/florian/.config/matugen/millennium.css"
+output_path = "/home/florian/.local/share/Steam/millennium/themes/Material-Theme/css/main/colors/matugen.css"

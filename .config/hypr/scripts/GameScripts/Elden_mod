@@ -8,6 +8,7 @@ FSR="True"
 HDR="False"
 MANGOHUD_OPTION="True"
 ANIMATION="True"
+XENEON_GAP="True"           # Xeneon décollé pendant le jeu : le curseur ne peut pas y fuir ("False" = curseur libre)
 GAME_CLASS_MATCH="eldenring"
 CPU_CCD="False"          # 5900X : test baseline sans pin (le mauvais taskset 12-23 = SMT-only causait les 24fps). Mettre "True" = pin CCD0 (0-5,12-17).
 

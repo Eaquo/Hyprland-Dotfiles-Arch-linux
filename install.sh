@@ -4,7 +4,7 @@
 # ║   Usage :  git clone <repo> && cd <repo> && ./install.sh      ║
 # ╚══════════════════════════════════════════════════════════════╝
 #  Étapes : 1.Vérifs  2.yay  3.Paquets officiels  4.Paquets AUR  5.Dotfiles
-#           6.Shell  7.Plugins hyprpm  8.Thème SDDM  9.Services
+#           6.Shell  7.Plugin hy3  8.Thème SDDM  9.Plymouth  10.Services
 
 set -uo pipefail
 
@@ -15,7 +15,7 @@ cd "$SCRIPT_DIR" || { echo "Impossible d'accéder à $SCRIPT_DIR"; exit 1; }
 SDDM_THEME_DIR="simple-sddm-2"          # dossier du thème dans le dépôt
 SDDM_THEME_NAME="simple-sddm-2"         # nom installé dans /usr/share/sddm/themes
 FAILED_PKGS=()
-STEP=0; STEPS_TOTAL=9
+STEP=0; STEPS_TOTAL=10
 LOG="$HOME/hypr-install.log"
 DEPLOY_MODE=overwrite   # overwrite | skip | ask  (défini à l'étape dotfiles)
 
@@ -118,6 +118,19 @@ install_pkgs(){
   done
 }
 
+# wallust 4 : la config de ces dotfiles est au format v4, que la v3 des dépôts refuse
+install_wallust4(){
+  if wallust --version 2>/dev/null | grep -q '^wallust 4'; then ok "wallust 4 déjà présent"; return; fi
+  note "Compilation de wallust 4.1.0-alpha (quelques minutes)…"
+  if cargo install --git https://codeberg.org/explosion-mental/wallust --tag 4.1.0-alpha \
+       --root "$HOME/.local/opt/wallust4" >>"$LOG" 2>&1 \
+     && sudo ln -sf "$HOME/.local/opt/wallust4/bin/wallust" /usr/local/bin/wallust; then
+    ok "wallust 4 → /usr/local/bin/wallust"
+  else
+    err "wallust 4 : échec (voir $LOG)"; FAILED_PKGS+=("wallust 4 (cargo)")
+  fi
+}
+
 # ───────────────────────  5. Dotfiles  ───────────────────────────
 deploy_one(){   # $1 = source (dans dépôt)   $2 = destination
   local src="$1" dst="$2" short
@@ -172,6 +185,11 @@ step_dotfiles(){
       [[ -f "$f" ]] && deploy_one "$f" "$HOME/.windsurf/$(basename "$f")"
     done
   fi
+  # scripts maison (thunar-zip, fusion360, avalon-wallust…)
+  if [[ -d .local/bin ]]; then
+    mkdir -p "$HOME/.local/bin"
+    for f in .local/bin/*; do deploy_one "$f" "$HOME/.local/bin/$(basename "$f")"; done
+  fi
   if [[ -d Pictures ]]; then
     if ask "Déployer les wallpapers (dossier Pictures) ?"; then
       mkdir -p "$HOME/Pictures"
@@ -184,6 +202,15 @@ step_dotfiles(){
   chmod +x "$HOME"/.config/hypr/UserScripts/*.sh 2>/dev/null
   chmod +x "$HOME"/.config/hypr/*.sh             2>/dev/null
   ok "Scripts hypr rendus exécutables"
+  # les configs citent parfois /home/florian en dur → ton propre dossier
+  if [[ "$HOME" != /home/florian ]]; then
+    grep -rIl --exclude-dir=.git /home/florian "$HOME/.config" "$HOME/.local/bin" "$HOME/.zshrc" "$HOME/.bashrc" 2>/dev/null \
+      | xargs -r -d '\n' sed -i "s|/home/florian|$HOME|g"
+    ok "Chemins /home/florian remplacés par $HOME"
+  fi
+  # scripts de jeux (GameScripts) appelables depuis Steam : liens dans /usr/local/bin
+  local gs="$HOME/.config/hypr/scripts/GameScripts/add-script.sh"
+  if [[ -f "$gs" ]] && bash "$gs" >>"$LOG" 2>&1; then ok "Scripts de jeux liés dans /usr/local/bin"; fi
 }
 
 # ───────────────────  6. Shell par défaut  ──────────────────────
@@ -211,39 +238,19 @@ step_shell(){
   fi
 }
 
-# ─────────────────  7. Plugins Hyprland (hyprpm)  ───────────────
+# ─────────────────────  7. Plugin hy3  ───────────────────────────
+# hy3 est compilé à la main pour la version de Hyprland installée (hyprpm prend parfois une version
+# incompatible) ; Startup_Apps.lua le charge au login. Jamais « sudo hyprpm ».
 step_hyprpm(){
-  section "Plugins Hyprland (hyprpm)"
-  if ! command -v hyprpm >/dev/null; then
-    warn "hyprpm absent (hyprland installé ?) — étape ignorée"; return
+  section "Plugin Hyprland hy3"
+  local s="$HOME/.config/hypr/scripts/rebuild-hy3.sh"
+  [[ -x "$s" ]] || { warn "rebuild-hy3.sh absent (dotfiles déployés ?) — étape ignorée"; return; }
+  note "Compilation de hy3 pour ta version de Hyprland (quelques minutes)…"
+  if "$s" >>"$LOG" 2>&1; then
+    ok "hy3 compilé → ~/.config/hypr/plugins/libhy3.so  ${D}(chargé au login)${R}"
+  else
+    warn "hy3 : échec (voir $LOG) — relance ~/.config/hypr/scripts/rebuild-hy3.sh après le 1er login"
   fi
-  sudo rm -rf /usr/include/hyprland
-  note "Idéalement à lancer DANS une session Hyprland."
-  note "Sinon, si ça échoue, relance simplement cette commande après le 1er login :"
-  note "  hyprpm update && hyprpm enable hy3 && hyprpm enable hyprbars && hyprpm reload"
-  note "Compilation des headers (peut prendre plusieurs minutes)…"
-  if ! hyprpm update >>"$LOG" 2>&1; then
-    warn "hyprpm update a échoué — à relancer dans Hyprland (voir $LOG)"; return
-  fi
-  ok "headers à jour"
-  # dépôts nécessaires aux plugins activés (hy3, hyprbars)
-  local name url
-  for entry in "hyprland-plugins=https://github.com/hyprwm/hyprland-plugins" \
-               "hy3=https://github.com/outfoxxed/hy3"; do
-    name="${entry%%=*}"; url="${entry#*=}"
-    if hyprpm list 2>/dev/null | grep -q "Repository $name"; then
-      ok "dépôt $name déjà présent"
-    else
-      printf "  ${CYN}…${R} ajout du dépôt %s\n" "$name"
-      if hyprpm add "$url" >>"$LOG" 2>&1; then ok "dépôt $name ajouté"; else warn "dépôt $name : échec (voir $LOG)"; fi
-    fi
-  done
-  # activation des plugins utilisés
-  for plug in hy3 hyprbars; do
-    if hyprpm enable "$plug" >>"$LOG" 2>&1; then ok "plugin $plug activé"; else warn "plugin $plug : échec activation"; fi
-  done
-  hyprpm reload -n >>"$LOG" 2>&1 || true
-  ok "Plugins prêts (rechargés au login via Startup_Apps)"
 }
 
 # ──────────────────────  8. Thème SDDM  ──────────────────────────
@@ -277,7 +284,35 @@ step_sddm(){
   fi
 }
 
-# ────────────────────────  9. Services  ──────────────────────────
+# ─────────────────  9. Écran de démarrage (Plymouth)  ────────────
+# Thème hypr-cachy-chase : goutte Hyprland + lumière qui tourne, « ❯ cachyos » puis « CachyOS ».
+# Les sources vont dans ~/.local/share (réglages en tête de build.sh, relancer build.sh --install après).
+step_plymouth(){
+  section "Écran de démarrage (Plymouth)"
+  local src="plymouth/hypr-cachy-chase" dst="$HOME/.local/share/plymouth-hypr-cachy-chase"
+  [[ -f "$src/build.sh" ]] || { warn "$src absent, étape ignorée"; return; }
+  if sudo pacman -S --needed --noconfirm plymouth python-pillow librsvg curl ttf-fira-sans ttf-jetbrains-mono >>"$LOG" 2>&1; then
+    ok "Dépendances présentes"
+  else
+    warn "Dépendances : échec (voir $LOG)"
+  fi
+  mkdir -p "$(dirname "$dst")"
+  cp -aT "$src" "$dst" && chmod +x "$dst/build.sh"
+  ok "Sources → ${dst/#$HOME/\~}"
+  # Plymouth n'apparaît que si l'initramfs le charge et que le noyau démarre en « splash » (déjà le cas sur CachyOS)
+  grep -qE '^HOOKS=.*\bplymouth\b' /etc/mkinitcpio.conf \
+    || warn "Hook « plymouth » absent de /etc/mkinitcpio.conf : ajoute-le après « kms » dans HOOKS=(…)"
+  grep -qw splash /proc/cmdline \
+    || warn "« splash » absent de la ligne de démarrage du noyau : ajoute « quiet splash » dans ton chargeur (limine / grub)"
+  note "Construction du thème et reconstruction de l'initramfs (une minute environ)…"
+  if "$dst/build.sh" --install >>"$LOG" 2>&1; then
+    ok "Thème hypr-cachy-chase installé  ${D}(retour : sudo plymouth-set-default-theme -R cachyos)${R}"
+  else
+    err "Installation du thème : échec (voir $LOG)"
+  fi
+}
+
+# ────────────────────────  10. Services  ─────────────────────────
 step_services(){
   section "Services système"
   for svc in NetworkManager bluetooth; do
@@ -285,6 +320,14 @@ step_services(){
   done
   if ask "Activer SDDM comme gestionnaire de connexion ?"; then
     if sudo systemctl enable sddm >/dev/null 2>&1; then ok "sddm activé"; else warn "sddm non activé"; fi
+  fi
+  # serveur OpenRGB unique (LED pilotées par Quick-Bar), service utilisateur
+  if [[ -f systemd-user/openrgb.service ]] && command -v openrgb >/dev/null; then
+    mkdir -p "$HOME/.config/systemd/user"
+    cp systemd-user/openrgb.service "$HOME/.config/systemd/user/"
+    systemctl --user daemon-reload 2>/dev/null
+    if systemctl --user enable openrgb.service >/dev/null 2>&1; then ok "openrgb (service utilisateur) activé"
+    else warn "openrgb : à activer après le login avec  systemctl --user enable --now openrgb"; fi
   fi
 }
 
@@ -322,6 +365,7 @@ main(){
     install_pkgs pkglist-pacman.txt "Dépôts officiels"
     section "Paquets — AUR"
     install_pkgs pkglist-aur.txt "AUR"
+    install_wallust4
   else
     warn "Installation des paquets ignorée"
   fi
@@ -332,13 +376,16 @@ main(){
   if ask "Définir le shell par défaut (fish / zsh) ?"; then step_shell; else
     STEP=$((STEP+1)); warn "Shell par défaut inchangé"; fi
 
-  if ask "Installer/activer les plugins Hyprland (hyprpm : hy3, hyprbars) ?"; then step_hyprpm; else
-    STEP=$((STEP+1)); warn "Plugins hyprpm ignorés"; fi
+  if ask "Compiler le plugin Hyprland hy3 ?"; then step_hyprpm; else
+    STEP=$((STEP+1)); warn "Plugin hy3 ignoré"; fi
 
   if ask "Installer le thème SDDM ?"; then step_sddm; else
     STEP=$((STEP+1)); warn "Thème SDDM ignoré"; fi
 
-  if ask "Activer les services (NetworkManager, bluetooth, sddm) ?"; then step_services; else
+  if ask "Installer l'écran de démarrage Plymouth (goutte Hyprland + CachyOS) ?"; then step_plymouth; else
+    STEP=$((STEP+1)); warn "Écran de démarrage ignoré"; fi
+
+  if ask "Activer les services (NetworkManager, bluetooth, sddm, openrgb) ?"; then step_services; else
     STEP=$((STEP+1)); warn "Services ignorés"; fi
 
   summary

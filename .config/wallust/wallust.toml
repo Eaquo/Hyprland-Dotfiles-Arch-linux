@@ -40,11 +40,17 @@ cava.target = '~/.config/cava/config'
 hypr.template = 'templates/colors-hyprland.conf'
 hypr.target = '~/.config/hypr/wallust/wallust-hyprland.conf'
 
-steam.template = "templates/steam-millennium.css"
-steam.target   = "~/.config/millennium/quickcss.css"
+# Steam : couleurs par matugen (Material-Theme, Color = Matugen ; ~/.config/matugen/config.toml [templates.millennium]).
+# Ancien Quick CSS wallust : ~/Sdd_Windsurf/Sauvegarde/backups/fish-2026-11-10/steam-millennium.css
+# steam.template = "templates/steam-millennium.css"
+# steam.target   = "~/.config/millennium/quick.css"
 
 starship.template = 'templates/starship.toml'
 starship.target = '~/.config/starship.toml'
+
+# Warp (terminal) : thème personnalisé, choisi dans ~/.config/warp-terminal/settings.toml
+warp.template = 'templates/warp.yaml'
+warp.target = '~/.local/share/warp-terminal/themes/wallust.yaml'
 
 hypr_lua.template = "templates/hyprland-colors.lua"
 hypr_lua.target   = "~/.config/hypr/wallust/colors.lua"

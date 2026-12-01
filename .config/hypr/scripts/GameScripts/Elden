@@ -6,6 +6,7 @@ GAMESCOPE_OPTIONS="False"
 FSR="False"
 HDR="False"
 MANGOHUD_OPTION="True"
+XENEON_GAP="True"           # Xeneon décollé pendant le jeu : le curseur ne peut pas y fuir ("False" = curseur libre)
 X11="True"
 SPLIT_LOCK="True"  # désactive split_lock_mitigate pendant le jeu (restauré à la sortie)
 CPU_CCD="True"     # épingle au CCD0 (0-5,12-17) — anti-latence inter-CCD (5900X)

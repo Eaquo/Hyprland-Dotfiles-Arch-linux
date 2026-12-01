@@ -21,9 +21,13 @@ fi
 
 dir="$HOME/.local/share/Steam/appcache/librarycache/$id"
 cdn="https://cdn.akamai.steamstatic.com/steam/apps/$id"
+# Images de bibliothèque choisies (raccourcis non-Steam : steam-add, ou « Définir un fond personnalisé ») :
+# userdata/<compte>/config/grid/<id>_hero.* et <id>_logo.png — prioritaires, comme dans Steam
+grid=$(ls -d "$HOME"/.local/share/Steam/userdata/[1-9]*/config/grid 2>/dev/null | head -1)
 # Bannière : library_hero.jpg, sinon l'image la plus large du cache (Steam les nomme maintenant
 # par empreinte), sinon téléchargée une fois depuis le CDN Steam.
-hero=$(find "$dir" -name library_hero.jpg 2>/dev/null | head -1)
+hero=$(ls "$grid/${id}_hero".* 2>/dev/null | head -1)
+[ -n "$hero" ] || hero=$(find "$dir" -name library_hero.jpg 2>/dev/null | head -1)
 if [ -z "$hero" ]; then
     hero=$(for f in $(find "$dir" -name '*.jpg' 2>/dev/null); do
                w=$(magick identify -format '%w %h' "$f" 2>/dev/null); set -- $w
@@ -35,7 +39,8 @@ if [ -z "$hero" ]; then
     [ -s "$t" ] || curl -sfL -m 6 -o "$t" "$cdn/library_hero.jpg" || rm -f "$t"
     [ -s "$t" ] && hero="$t"
 fi
-logo=$(find "$dir" -name logo.png 2>/dev/null | head -1)
+logo=$(ls "$grid/${id}_logo.png" 2>/dev/null | head -1)
+[ -n "$logo" ] || logo=$(find "$dir" -name logo.png 2>/dev/null | head -1)
 if [ -z "$logo" ]; then
     t="/tmp/quickbar-gamelogo-src-$id.png"
     [ -s "$t" ] || curl -sfL -m 6 -o "$t" "$cdn/logo.png" || rm -f "$t"

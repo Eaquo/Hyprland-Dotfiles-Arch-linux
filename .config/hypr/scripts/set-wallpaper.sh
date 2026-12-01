@@ -20,4 +20,10 @@ case "$wp" in "$HOME/.cache/quickbar/wall-effect-"*) ;; *) printf '%s\n' "$wp" >
 # Régénère la palette (skip séquences terminal) — mode Coding actif : son thème fixe à la place → wal.json change → Quickshell recharge
 { "$HOME/.config/quickshell/Quick-Bar/scripts/system/coding-mode.sh" theme || wallust run "$wp" -s >/dev/null 2>&1; pkill -USR1 -x kitty; bash "$HOME/.config/hypr/scripts/Refresh.sh"; } >/dev/null 2>&1 &  # USR1 = kitty recharge couleurs + shader ; Refresh = GTK/swaync/rofi/OpenRGB…
 
+# Matugen pour Steam (Millennium › Material-Theme, ~/.config/matugen/config.toml [templates.millennium]).
+# Quick-Bar sur matugen : il le lance déjà lui-même, avec ses réglages (Réglages › Couleurs) → pas de doublon.
+if ! grep -qE '^palette *= *"matugen"' "$HOME/.config/quickshell/Quick-Bar/config.toml" 2>/dev/null; then
+    matugen image "$wp" --prefer saturation -m dark -t scheme-tonal-spot >/dev/null 2>&1 &
+fi
+
 echo "$wp"

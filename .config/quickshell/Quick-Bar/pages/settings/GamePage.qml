@@ -37,7 +37,7 @@ ColumnLayout {
             Flow {
                 width: parent ? parent.width : 600
                 spacing: 6
-                SetButton { label: "Auto (Bose-FPS / KZ-FPS)"; active: GameMode.eqPreset === ""; onTap: Config.set("game.eq_preset", null) }
+                SetButton { label: "Auto (Bose-FPS / " + Headphones.iem + "-FPS)"; active: GameMode.eqPreset === ""; onTap: Config.set("game.eq_preset", null) }
                 Repeater {
                     model: page.presets
                     delegate: SetButton { required property string modelData; label: modelData; active: GameMode.eqPreset === modelData

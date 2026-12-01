@@ -27,9 +27,11 @@ hl.bind("SUPER + SHIFT + D", hl.dsp.exec_cmd(qb .. "dashboard-home toggle"), { d
 hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd(qb .. "spotify toggle"), { description = "Panneau Spotify" })
 hl.bind("SUPER + A", hl.dsp.exec_cmd(qb .. "overview toggle"), { description = "Vue d'ensemble des espaces" })
 hl.bind("SUPER + SHIFT + N", hl.dsp.exec_cmd(qb .. "notifications toggle"), { description = "Centre de notifications" })
+hl.bind("SUPER + ALT + N", hl.dsp.exec_cmd(qb .. "notifications dnd"), { description = "Couper / rétablir les notifications" })
 hl.bind("SUPER + L", hl.dsp.exec_cmd(qb .. "lock lock"), { description = "Verrouiller" })
 hl.bind("CTRL + ALT + L", hl.dsp.exec_cmd(qb .. "lock lock"), { description = "Verrouiller" })
 hl.bind("CTRL + ALT + P", hl.dsp.exec_cmd(qb .. "session toggle"), { description = "Session (verrouiller, éteindre…)" })
+hl.bind("SUPER + CTRL + E", hl.dsp.exec_cmd(qb .. "audio center"), { description = "Centre audio (EQ, sorties, écouteurs)" })
 
 -- Menus
 hl.bind("SUPER + SUPER_L", hl.dsp.exec_cmd(qb .. "menu run apps"), { description = "Lanceur d'applications (Super seul)", release = true })

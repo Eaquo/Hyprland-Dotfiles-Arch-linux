@@ -440,34 +440,8 @@ StatCard {
     // ─────────────────────────────────────────────────────────────────────────
     //  Focus Mode  (hyprctl gaps)
     // ─────────────────────────────────────────────────────────────────────────
-    property int _savedGapsIn: 5; property int _savedGapsOut: 10
-
-    Process { id: readGapsIn
-        command: ["bash", "-c",
-            "hyprctl getoption general:gaps_in -j | python3 -c \"import sys,json; d=json.load(sys.stdin); print(d.get('int',5))\""]
-        running: false
-        stdout: SplitParser { onRead: function(l) { var v=parseInt(l.trim()); if(!isNaN(v)) root._savedGapsIn=v } }
-        onRunningChanged: if (!running) readGapsOut.running = true }
-    Process { id: readGapsOut
-        command: ["bash", "-c",
-            "hyprctl getoption general:gaps_out -j | python3 -c \"import sys,json; d=json.load(sys.stdin); print(d.get('int',10))\""]
-        running: false
-        stdout: SplitParser { onRead: function(l) { var v=parseInt(l.trim()); if(!isNaN(v)) root._savedGapsOut=v } }
-        onRunningChanged: if (!running) applyFocusGaps.running = true }
-    Process { id: applyFocusGaps
-        command: ["bash", "-c",
-            "hyprctl keyword general:gaps_in 0 && hyprctl keyword general:gaps_out 10"]
-        running: false; onRunningChanged: if (!running) ShellState.focusMode = true }
-    Process { id: restoreGaps; command: []; running: false
-        onRunningChanged: if (!running) ShellState.focusMode = false }
-    function _focusToggle() {
-        if (ShellState.focusMode) {
-            restoreGaps.command = ["bash", "-c",
-                "hyprctl keyword general:gaps_in "  + root._savedGapsIn  +
-                " && hyprctl keyword general:gaps_out " + root._savedGapsOut]
-            restoreGaps.running = false; restoreGaps.running = true
-        } else { readGapsIn.running = false; readGapsIn.running = true }
-    }
+    // Mode focus : services/FocusMode.qml (marges à 0, notifications coupées, fond figé, barre masquée)
+    function _focusToggle() { FocusMode.toggle() }
 
     // ── IPC Handle ─────────────────────────────────────────────
 	IpcHandler {
@@ -645,7 +619,50 @@ StatCard {
         }
     }
 
+    // ─────────────────────────────────────────────────────────────────────────
+    //  Flou Hyprland · profil d'alimentation · JARVIS — lus à l'ouverture, mis à jour à chaque clic
+    // ─────────────────────────────────────────────────────────────────────────
+    property bool   blurOn:       true
+    property string powerProfile: ""            // performance | balanced | power-saver ("" = pas de powerprofilesctl)
+    property bool   jarvisOn:     false
+    property bool   transparentOn: true          // false = fenêtres opaques (scripts/system/opacity.sh)
+    readonly property var _powerCycle: ["performance", "balanced", "power-saver"]
+    readonly property var _powerNames: ({ "performance": "Performance", "balanced": "Équilibré", "power-saver": "Économie" })
+    Process {
+        id: extraCheck
+        command: ["sh", "-c", "hyprctl getoption decoration:blur:enabled -j | jq -r .int; powerprofilesctl get 2>/dev/null || echo; systemctl --user is-active jarvis.service; test -f ~/.cache/quickbar/opaque && echo opaque || echo transparent"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const l = text.split("\n")
+                root.blurOn = l[0] === "1"
+                root.powerProfile = (l[1] || "").trim()
+                root.jarvisOn = (l[2] || "").trim() === "active"
+                root.transparentOn = (l[3] || "").trim() !== "opaque"
+            }
+        }
+    }
+    function _run(args) { Quickshell.execDetached(args) }
+    function _blurToggle() {
+        root.blurOn = !root.blurOn
+        _run(["hyprctl", "eval", "hl.config({ decoration = { blur = { enabled = " + root.blurOn + " } } })"])
+    }
+    function _powerNext() {
+        const i = root._powerCycle.indexOf(root.powerProfile)
+        root.powerProfile = root._powerCycle[(i + 1) % root._powerCycle.length]
+        _run(["powerprofilesctl", "set", root.powerProfile])
+    }
+    function _opacityToggle() {
+        root.transparentOn = !root.transparentOn
+        _run([Quickshell.shellDir + "/scripts/system/opacity.sh", root.transparentOn ? "restore" : "opaque"])
+    }
+    function _jarvisToggle() {
+        root.jarvisOn = !root.jarvisOn
+        _run(["systemctl", "--user", root.jarvisOn ? "start" : "stop", "jarvis.service"])
+        if (root.jarvisOn) _run([Quickshell.env("HOME") + "/.local/bin/jarvis-idle-stop", "arm"])   // arrêt auto après 10 min
+    }
+
     Component.onCompleted: {
+        extraCheck.running      = true
         brightRead.running      = true
         _wifiPoll(); _btPoll()
         nlCheck.running         = true
@@ -834,8 +851,10 @@ StatCard {
                         Behavior on color { ColorAnimation { duration: Appearance.dur(130) } }
                     }
 
+                    // [quicksettings] style : full = icône + nom + détail, name = icône + nom, icon = icône seule (centrée)
                     Column {
-                        anchors { left: parent.left; bottom: parent.bottom; margins: 9 }
+                        x: QuickTiles.style === "icon" ? (btn.width - width) / 2 : 9
+                        y: QuickTiles.style === "icon" ? (btn.height - height) / 2 : btn.height - height - 9
                         spacing: 2
                         Text {
                             text: btn.icon; font.pixelSize: 17
@@ -843,12 +862,13 @@ StatCard {
                             Behavior on color { ColorAnimation { duration: Appearance.dur(130) } }
                         }
                         Text {
+                            visible: QuickTiles.style !== "icon"
                             text: btn.label; font.pixelSize: 9; font.weight: Font.Medium
                             color: btn.on ? Appearance.text : Qt.rgba(Appearance.text.r, Appearance.text.g, Appearance.text.b, 0.45)
                             Behavior on color { ColorAnimation { duration: Appearance.dur(130) } }
                         }
                         Text {
-                            visible: btn.sublabel !== ""
+                            visible: btn.sublabel !== "" && QuickTiles.style === "full"
                             text:    btn.sublabel
                             font.pixelSize: 8; font.family: "JetBrains Mono"
                             color: Qt.rgba(Appearance.active.r, Appearance.active.g, Appearance.active.b, 0.65)
@@ -869,101 +889,177 @@ StatCard {
                     width: flick.width
                     // Colonnes responsives : 3 sur une large colonne (TouchHome),
                     // 2 sur le popup Dashboard étroit → tuiles denses, bien réparties.
-                    columns: width > 340 ? 3 : 2; spacing: 6
+                    // [quicksettings] columns = maximum (0 = auto) : réduit tant qu'une tuile ferait moins de 90 px de large
+                    // (le popup Dashboard est bien plus étroit que l'accueil du panneau tactile)
+                    readonly property int fit: Math.max(1, Math.floor((width + spacing) / (90 + spacing)))
+                    columns: Math.min(fit, QuickTiles.columns > 0 ? QuickTiles.columns : (width > 340 ? 3 : 2)); spacing: 6
 
                     readonly property real btnW: (width - spacing * (columns - 1)) / columns
-                    readonly property real btnH: btnW * 0.7
+                    readonly property real btnH: btnW * QuickTiles.ratio   // [quicksettings] size
 
-                    TglBtn {
-                        width: tileGrid.btnW; height: tileGrid.btnH
-                        on: ShellState.barMainOnly
-                        icon: ShellState.barMainOnly ? "󰍹" : "󰍺"
-                        label: "Screen"
-                        sublabel: ShellState.barMainOnly ? "Principal" : "Tous"
-                        onToggled: { ShellState.barMainOnly = !ShellState.barMainOnly; Popups.closeAll() }
+                    // Tuiles affichées et leur ordre : core/QuickTiles.qml (Réglages › Dashboard › Réglages rapides)
+                    readonly property var comps: ({ screen: cScreen, touch: cTouch, wifi: cWifi, bluetooth: cBluetooth, caffeine: cCaffeine, focus: cFocus, dnd: cDnd, capture: cCapture, coding: cCoding, filter: cFilter, config: cConfig,
+                                                    nightlight: cNightlight, hotspot: cHotspot, blur: cBlur, power: cPower, jarvis: cJarvis, opacity: cOpacity })
+                    Repeater {
+                        model: QuickTiles.shown
+                        delegate: Loader {
+                            required property string modelData
+                            width: tileGrid.btnW; height: tileGrid.btnH
+                            sourceComponent: tileGrid.comps[modelData] || null
+                        }
                     }
-                    TglBtn {
-                        width: tileGrid.btnW; height: tileGrid.btnH
-                        on:       ShellState.touchPanelOn
-                        icon:     "󰦧"
-                        label:    "Touch Panel"
-                        sublabel: ShellState.touchPanelOn ? "Xeneon Edge" : ""
-                        onToggled: { ShellState.touchPanelOn = !ShellState.touchPanelOn; Popups.closeAll() }
+
+                    Component { id: cScreen
+                        TglBtn {
+                            on: ShellState.barMainOnly
+                            icon: ShellState.barMainOnly ? "󰍹" : "󰍺"
+                            label: "Screen"
+                            sublabel: ShellState.barMainOnly ? "Principal" : "Tous"
+                            onToggled: { ShellState.barMainOnly = !ShellState.barMainOnly; Popups.closeAll() }
+                        }
                     }
-                    TglBtn {
-                        width: tileGrid.btnW; height: tileGrid.btnH
-                        on: root.wifiOn && !root.hotspotOn
-                        icon: (root.wifiOn && !root.hotspotOn) ? "󰤨" : "󰤭"; label: "Wi-Fi"
-                        sublabel: (root.wifiOn && !root.hotspotOn) && root.wifiSSID !== "" ? root.wifiSSID : (root.hotspotOn ? "Used by Hotspot" : "")
-                        onToggled: root._wifiToggle()
-                        onRightClicked: root._launch("nm-connection-editor")
+                    Component { id: cTouch
+                        TglBtn {
+                            on:       ShellState.touchPanelOn
+                            icon:     "󰦧"
+                            label:    "Touch Panel"
+                            sublabel: ShellState.touchPanelOn ? "Xeneon Edge" : ""
+                            onToggled: { ShellState.touchPanelOn = !ShellState.touchPanelOn; Popups.closeAll() }
+                        }
                     }
-                    TglBtn {
-                        width: tileGrid.btnW; height: tileGrid.btnH
-                        on: root.btOn; icon: root.btOn ? "󰂱" : "󰂲"; label: "Bluetooth"
-                        sublabel: root.btOn && root.btDevice !== "" ? root.btDevice : ""
-                        onToggled: root._btToggle()
-                        onRightClicked: root._launch("blueman-manager")
-                        // clic molette : le menu Bluetooth Quick-Bar (comme CTRL+B)
-                        onMiddleClicked: { Popups.closeAll(); Quickshell.execDetached([Quickshell.shellDir + "/menus/run.sh", "bluetooth"]) }
+                    Component { id: cWifi
+                        TglBtn {
+                            on: root.wifiOn && !root.hotspotOn
+                            icon: (root.wifiOn && !root.hotspotOn) ? "󰤨" : "󰤭"; label: "Wi-Fi"
+                            sublabel: (root.wifiOn && !root.hotspotOn) && root.wifiSSID !== "" ? root.wifiSSID : (root.hotspotOn ? "Used by Hotspot" : "")
+                            onToggled: root._wifiToggle()
+                            onRightClicked: root._launch("nm-connection-editor")
+                        }
                     }
-                    TglBtn {
-                        width: tileGrid.btnW; height: tileGrid.btnH
-                        on: root.caffeineOn; icon: "󰅶"; label: "Caffeine"
-                        onToggled: root._caffeineToggle()
+                    Component { id: cBluetooth
+                        TglBtn {
+                            on: root.btOn; icon: root.btOn ? "󰂱" : "󰂲"; label: "Bluetooth"
+                            sublabel: root.btOn && root.btDevice !== "" ? root.btDevice : ""
+                            onToggled: root._btToggle()
+                            onRightClicked: root._launch("blueman-manager")
+                            // clic molette : le menu Bluetooth Quick-Bar (comme CTRL+B)
+                            onMiddleClicked: { Popups.closeAll(); Quickshell.execDetached([Quickshell.shellDir + "/menus/run.sh", "bluetooth"]) }
+                        }
                     }
-                    TglBtn {
-                        width: tileGrid.btnW; height: tileGrid.btnH
-                        on: ShellState.focusMode
-                        icon: ShellState.focusMode ? "󱃕" : "󰍻"; label: "Focus Mode"
-                        onToggled: root._focusToggle()
+                    Component { id: cCaffeine
+                        TglBtn {
+                            on: root.caffeineOn; icon: "󰅶"; label: "Caffeine"
+                            onToggled: root._caffeineToggle()
+                        }
                     }
-                    TglBtn {
-                        width: tileGrid.btnW; height: tileGrid.btnH
-                        on: ShellState.dnd; icon: ShellState.dnd ? "󰂛" : "󰂚"
-                        label: "Do Not Disturb"
-                        onToggled: root._dndToggle()
+                    Component { id: cFocus
+                        TglBtn {
+                            on: ShellState.focusMode
+                            icon: ShellState.focusMode ? "󱃕" : "󰍻"; label: "Focus Mode"
+                            onToggled: root._focusToggle()
+                        }
                     }
-                    TglBtn {
-                        width: tileGrid.btnW; height: tileGrid.btnH
-                        on:    ShellState.screenRecord || ScreenRecService.recording
-                        icon:  ScreenRecService.recording ? "⏹" : "󰻂"
-                        label: ScreenRecService.recording ? "Recording" : "Screen Capture"
-                        onToggled: {
-                            if (ScreenRecService.recording) {
-                                ScreenRecService.stopRecording()
-                            } else if (ShellState.screenRecord) {
-                                ScreenRecService.cancelSetup()
-                            } else {
-                                Popups.closeAll()
-                                ShellState.screenRecord = true
+                    Component { id: cDnd
+                        TglBtn {
+                            on: ShellState.dnd; icon: ShellState.dnd ? "󰂛" : "󰂚"
+                            label: "Do Not Disturb"
+                            onToggled: root._dndToggle()
+                        }
+                    }
+                    Component { id: cCapture
+                        TglBtn {
+                            on:    ShellState.screenRecord || ScreenRecService.recording
+                            icon:  ScreenRecService.recording ? "⏹" : "󰻂"
+                            label: ScreenRecService.recording ? "Recording" : "Screen Capture"
+                            onToggled: {
+                                if (ScreenRecService.recording) {
+                                    ScreenRecService.stopRecording()
+                                } else if (ShellState.screenRecord) {
+                                    ScreenRecService.cancelSetup()
+                                } else {
+                                    Popups.closeAll()
+                                    ShellState.screenRecord = true
+                                }
                             }
                         }
                     }
-                    // Mode Coding : thème reposant pour tout le système + lumière chaude ; clic droit = sombre ⇄ clair
-                    TglBtn {
-                        width: tileGrid.btnW; height: tileGrid.btnH
-                        on: CodingMode.active
-                        icon: CodingMode.variant === "light" ? "󰖨" : "󰖔"
-                        label: "Coding"
-                        sublabel: CodingMode.label + (CodingMode.active ? "" : " · clic droit")
-                        onToggled: CodingMode.toggle()
-                        onRightClicked: CodingMode.switchVariant()
+                    Component { id: cCoding
+                        // Mode Coding : thème reposant pour tout le système + lumière chaude ; clic droit = sombre ⇄ clair
+                        TglBtn {
+                            on: CodingMode.active
+                            icon: CodingMode.variant === "light" ? "󰖨" : "󰖔"
+                            label: "Coding"
+                            sublabel: CodingMode.label + (CodingMode.active ? "" : " · clic droit")
+                            onToggled: CodingMode.toggle()
+                            onRightClicked: CodingMode.switchVariant()
+                        }
                     }
-                    // Filter tile — opens picker, does not toggle directly
-                    TglBtn {
-                        width: tileGrid.btnW; height: tileGrid.btnH
-                        on:       root.currentFilter !== ""
-                        icon:     "󱡓"
-                        label:    "Filter"
-                        sublabel: root.currentFilter !== "" ? root.currentFilter : ""
-                        onToggled: root._filterOpen()
+                    Component { id: cFilter
+                        // Filter tile — opens picker, does not toggle directly
+                        TglBtn {
+                            on:       root.currentFilter !== ""
+                            icon:     "󱡓"
+                            label:    "Filter"
+                            sublabel: root.currentFilter !== "" ? root.currentFilter : ""
+                            onToggled: root._filterOpen()
+                        }
                     }
-                    TglBtn {
-                        width: tileGrid.btnW; height: tileGrid.btnH
-                        on: Popups.settingsOpen
-                        icon: "󰒓"; label: "Config"; sublabel: "Réglages"
-                        onToggled: { Popups.closeAll(); Popups.settingsOpen = true }
+                    Component { id: cConfig
+                        TglBtn {
+                            on: Popups.settingsOpen
+                            icon: "󰒓"; label: "Config"; sublabel: "Réglages"
+                            onToggled: { Popups.closeAll(); Popups.settingsOpen = true }
+                        }
+                    }
+                    Component { id: cNightlight
+                        TglBtn {
+                            on: root.nightLightOn
+                            icon: root.nightLightOn ? "󰖔" : "󰖙"; label: "Night Light"
+                            sublabel: root.nightLightOn ? "5600 K" : ""
+                            onToggled: root._nightLightToggle()
+                        }
+                    }
+                    Component { id: cHotspot
+                        TglBtn {
+                            on: root.hotspotOn
+                            icon: root.hotspotBusy ? "󰑓" : "󰀂"; label: "Hotspot"
+                            sublabel: root.hotspotLabel
+                            onToggled: root._hotspotToggle()
+                        }
+                    }
+                    Component { id: cBlur
+                        TglBtn {
+                            on: root.blurOn
+                            icon: root.blurOn ? "󰂵" : "󰂶"; label: "Flou"
+                            sublabel: root.blurOn ? "fenêtres" : "coupé"
+                            onToggled: root._blurToggle()
+                        }
+                    }
+                    Component { id: cPower
+                        TglBtn {
+                            on: root.powerProfile === "performance"
+                            icon: root.powerProfile === "power-saver" ? "󰾆" : root.powerProfile === "balanced" ? "󰾅" : "󰓅"
+                            label: "Énergie"
+                            sublabel: root._powerNames[root.powerProfile] || "indisponible"
+                            onToggled: if (root.powerProfile !== "") root._powerNext()
+                        }
+                    }
+                    Component { id: cOpacity
+                        TglBtn {
+                            on: root.transparentOn
+                            icon: root.transparentOn ? "󰗘" : "󰗙"; label: "Transparence"
+                            sublabel: root.transparentOn ? "fenêtres" : "opaques"
+                            onToggled: root._opacityToggle()
+                        }
+                    }
+                    Component { id: cJarvis
+                        TglBtn {
+                            on: root.jarvisOn
+                            icon: "󰚩"; label: "JARVIS"
+                            sublabel: root.jarvisOn ? "serveur actif" : "arrêté"
+                            onToggled: root._jarvisToggle()
+                            onRightClicked: { Popups.closeAll(); root._run([Quickshell.env("HOME") + "/.local/bin/jarvis-panel"]) }
+                        }
                     }
                 }
             }

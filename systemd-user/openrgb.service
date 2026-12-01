@@ -1,0 +1,10 @@
+[Unit]
+Description=OpenRGB Startup
+After=graphical.target
+
+[Service]
+ExecStart=/usr/bin/openrgb --server --startminimized
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

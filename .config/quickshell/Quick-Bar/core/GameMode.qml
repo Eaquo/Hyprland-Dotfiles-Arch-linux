@@ -9,7 +9,7 @@ import Quickshell.Hyprland
 // Détection : une fenêtre porte le tag Hyprland « games » (posé par
 // configs lua/WindowRulesGaming.lua : steam_app_*, gamescope, *.exe…).
 // À l'entrée : preset EQ FPS du casque courant (Bose-* → Bose-FPS, sinon
-// KZ-FPS), LED à la couleur principale du jeu (syncRgb) ou rgbMode, et stats
+// <écouteurs choisis>-FPS, core/Headphones.qml), LED à la couleur principale du jeu (syncRgb) ou rgbMode, et stats
 // de temps de jeu. À la sortie : session enregistrée, EQ et LED restaurés.
 // Le TouchPanel suit `active` pour afficher/quitter sa page Game.
 QtObject {
@@ -18,7 +18,7 @@ QtObject {
     // ── Réglages ──────────────────────────────────────────────────────────────
     // [game] dans config.toml — Réglages › Jeu › Mode jeu
     readonly property bool   switchEq: Config.get("game.switch_eq", true) !== false
-    readonly property string eqPreset: String(Config.get("game.eq_preset", ""))   // vide = auto (Bose-FPS / KZ-FPS)
+    readonly property string eqPreset: String(Config.get("game.eq_preset", ""))   // vide = auto (Bose-FPS / <écouteurs>-FPS)
     readonly property bool   syncRgb:  Config.get("game.sync_rgb", true) !== false  // LED = couleur dominante de la bannière du jeu
     readonly property string rgbMode:  String(Config.get("game.rgb_mode", ""))   // repli sans couleurs de jeu (ex. "sequence_4") ; vide = inchangé
 
@@ -54,7 +54,7 @@ QtObject {
         // 1re lecture sans jeu : fichiers /tmp d'une session finie sans _exit()
         // (redémarrage, crash) → on les jette pour ne pas fausser la suivante.
         if (!_seen) { _seen = true; if (!g) _run(["rm", "-f", _prevFile, _rgbFile, _startFile]) }
-        if (g && g.class !== gameClass) _identify(g.class, g.pid)
+        if (g && (g.class !== gameClass || !active)) _identify(g.class, g.pid)   // aussi au relancement du même jeu
         if (g) { gameTitle = g.title; gameClass = g.class }
         if (!!g === active) return
         active = !!g
@@ -175,7 +175,7 @@ QtObject {
         stdout: StdioCollector {
             onStreamFinished: {
                 root._prevPreset = text.trim()
-                const fps = root.eqPreset !== "" ? root.eqPreset : (root._prevPreset.indexOf("Bose") === 0 ? "Bose-FPS" : "KZ-FPS")
+                const fps = root.eqPreset !== "" ? root.eqPreset : Headphones.fpsFor(root._prevPreset)   // Bose-FPS ou <écouteurs>-FPS
                 if (root.active && root._prevPreset !== fps)
                     root._run(["python3", root._scripts + "/audio/eq_control.py", "load_preset", fps])
             }

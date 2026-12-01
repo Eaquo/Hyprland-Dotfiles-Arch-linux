@@ -3,13 +3,17 @@
 GAME_PERF="True"
 GAME_VRR="True"
 GAMESCOPE_OPTIONS="False"
-FSR="True"
+FSR="False"                 # FSR de gamescope seulement (pas utilisé ici) : l upscaling se règle dans le jeu
 HDR="False"
 MANGOHUD_OPTION="True"
 ANIMATION="True"
+XENEON_GAP="True"           # Xeneon décollé pendant le jeu : le curseur ne peut pas y fuir ("False" = curseur libre)
+# Wayland natif (défaut) — XWayland essayé le 21/11/2026 : clavier qui part en vrille. Le curseur reste dans le jeu
+# grâce au Xeneon décollé pendant la partie (XENEON_GAP, défaut de game-core.sh).
 
 # Ray tracing DX12 coupé : la trace RTXGI faisait planter le GPU (ring gfx timeout → reset → crash Hyprland, 18/10/2026)
-export VKD3D_CONFIG="pipeline_library,nodxr"
+# upload_hvv : données envoyées au GPU placées directement en VRAM (moins de saccades, retour ProtonDB Proton-CachyOS 11/2026)
+export VKD3D_CONFIG="pipeline_library,nodxr,upload_hvv"
 
 source "$(dirname "$(readlink -f "$0")")/lib/game-core.sh"
 run_game "$@"

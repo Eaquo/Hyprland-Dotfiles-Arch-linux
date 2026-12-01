@@ -202,6 +202,7 @@ HDR="$HDR"
 MANGOHUD_OPTION="$MANGOHUD_OPTION"
 X11="$X11"
 WAYLAND_NATIVE="$WAYLAND_NATIVE"
+XENEON_GAP="True"           # Xeneon décollé pendant le jeu : le curseur ne peut pas y fuir ("False" = curseur libre)
 SPLIT_LOCK="$SPLIT_LOCK"
 CPU_CCD="$CPU_CCD"
 REFRESH_RATE="$REFRESH_RATE"

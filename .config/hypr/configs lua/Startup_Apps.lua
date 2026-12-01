@@ -44,7 +44,7 @@ hl.on("hyprland.start", function()
 	-- Effets visuels
 	hl.exec_cmd(userScripts .. "/RainbowBorders.sh")
 	hl.exec_cmd("easyeffects")
-	hl.exec_cmd("vader5d -c " .. home .. "/.config/vader5/config.toml")
+	-- hl.exec_cmd("vader5d -c " .. home .. "/.config/vader5/config.toml")
 
 	-- Idle / Lock
 	hl.exec_cmd("hypridle")
@@ -64,7 +64,7 @@ hl.on("hyprland.start", function()
 	-- hl.exec_cmd("bash -c 'sleep 5 && hyprctl dispatch workspace 8'")
 	hl.exec_cmd("[workspace special:magic silent] spotify")
 	-- Discord en Flatpak : le paquet Arch « discord » (auto-mise à jour dans ~/.config/discord) restait bloqué sans fenêtre
-	hl.exec_cmd("[workspace special:magic silent] flatpak run com.discordapp.Discord")
+	hl.exec_cmd("[workspace special:magic silent] flatpak run dev.vencord.Vesktop")
 end)
 
 -- ── Optionnel : actions à l'extinction ───────────────────────────────────────

@@ -8,6 +8,7 @@ HDR="False"
 MANGOHUD_OPTION="True"
 X11="False"
 WAYLAND_NATIVE="False"
+XENEON_GAP="True"           # Xeneon décollé pendant le jeu : le curseur ne peut pas y fuir ("False" = curseur libre)
 SPLIT_LOCK="False"
 CPU_CCD="False"
 REFRESH_RATE="165"

@@ -3,39 +3,42 @@ import QtQuick.Layouts
 import Quickshell
 import qs.core
 
-// SessionPage — Réglages › Panneaux › Écran de session ([session] style, lu par panels/SessionPanel.qml).
+// SessionPage — Réglages › Panneaux › Écran de session : style de l'écran de session ([session] style, lu par
+// panels/SessionPanel.qml), thème et vitesse des menus Quick-Bar ([menu] style / speed), verrouillage ([lock]).
+// Listes longues = SetDropdown (une rangée de 11 boutons débordait de la carte).
 ColumnLayout {
     id: page
     spacing: 18
 
-    PageHeader { title: "Écran de session"; sub: "[session] dans config.toml — CTRL+ALT+P ou ⏻ dans la barre" }
+    // [valeur, libellé, description]
+    readonly property var sessionStyles: [
+        ["matrix",  "Matrix",    "pluie de code et invite de terminal"],
+        ["minimal", "Minimal",   "grande heure, rien d'autre"],
+        ["cyber",   "Netrunner", "écran « breach protocol » façon Cyberpunk"],
+        ["jarvis",  "Jarvis",    "HUD avec réacteur au centre"],
+        ["card",    "Carte",     "simple carte centrée"]
+    ]
+    readonly property var menuThemes: [
+        ["",          "Comme l'écran de session"],
+        ["matrix",    "Matrix"], ["cyber", "Netrunner"], ["jarvis", "Jarvis"], ["minimal", "Minimal (palette)"],
+        ["card",      "Carte"], ["cyberpunk", "Cyberpunk 2077"], ["synthwave", "Synthwave"], ["amber", "Ambre"],
+        ["holo",      "Hologramme"], ["glass", "Verre"]
+    ]
+    readonly property string sessionStyle: String(Config.get("session.style", "matrix"))
+
+    PageHeader { title: "Écran de session"; sub: "CTRL+ALT+P ou ⏻ dans la barre · [session], [menu], [lock] dans config.toml" }
 
     SetCard {
-        title: "Style"
-        resetKeys: ["session.style", "menu.style"]
+        title: "Écran de session"
+        resetKeys: ["session.style"]
         SetRow {
-            title: "Apparence"; desc: "Matrix : pluie et terminal · Minimal : grande heure · Netrunner : breach protocol · Jarvis : HUD à réacteur · Carte : carte centrée"
-            SetSeg {
-                options: [["matrix", "Matrix"], ["minimal", "Minimal"], ["cyber", "Netrunner"], ["jarvis", "Jarvis"], ["card", "Carte"]]
-                current: String(Config.get("session.style", "matrix"))
+            title: "Style"
+            desc: (page.sessionStyles.find(s => s[0] === page.sessionStyle) || ["", "", ""])[2]
+                  + " · le fond de l'écran de verrouillage suit ce style"
+            SetDropdown {
+                options: page.sessionStyles.map(s => [s[0], s[1]])
+                current: page.sessionStyle
                 onPicked: (v) => Config.set("session.style", v === "matrix" ? null : v)
-            }
-        }
-        SetRow {
-            title: "Thème des menus"; desc: "menus Quick-Bar (SUPER, SUPER+MAJ+G…) : aussi dans le menu déroulant de leur en-tête"
-            SetSeg {
-                options: [["", "Comme la session"], ["matrix", "Matrix"], ["cyber", "Netrunner"], ["jarvis", "Jarvis"], ["minimal", "Minimal (palette)"], ["card", "Carte"],
-                          ["cyberpunk", "Cyberpunk 2077"], ["synthwave", "Synthwave"], ["amber", "Ambre"], ["holo", "Hologramme"], ["glass", "Verre"]]
-                current: String(Config.get("menu.style", ""))
-                onPicked: (v) => Config.set("menu.style", v === "" ? null : v)
-            }
-        }
-        SetRow {
-            title: "Ouverture des menus"; desc: "le lanceur (Super) et les autres menus : instantané comme rofi, rapide, ou l'animation complète"
-            SetSeg {
-                options: [["0", "Instantané"], ["0.4", "Rapide"], ["1", "Complète"]]
-                current: String(Config.get("menu.speed", 0.4))
-                onPicked: (v) => Config.set("menu.speed", v === "0.4" ? null : Number(v))
             }
         }
         SetRow {
@@ -45,15 +48,31 @@ ColumnLayout {
     }
 
     SetCard {
-        title: "Verrouillage"
-        resetKeys: ["lock.auto_minutes", "lock.screen_off_minutes"]
-        Text {
-            Layout.fillWidth: true; wrapMode: Text.WordWrap
-            text: "Écran de verrouillage Quick-Bar : son fond suit le style ci-dessus. Une vidéo en lecture (film, YouTube, Jellyfin…), une fenêtre en plein écran ou un jeu empêchent le verrouillage automatique ; la musique (Spotify) non."
-            font.family: Appearance.font.family; font.pixelSize: Appearance.font.small - 3; color: Appearance.colors.dim
+        title: "Menus Quick-Bar"
+        resetKeys: ["menu.style", "menu.speed"]
+        SetRow {
+            title: "Thème"; desc: "lanceur (Super), scripts de jeux (SUPER+MAJ+G)… ; changeable aussi depuis l'en-tête de chaque menu"
+            SetDropdown {
+                options: page.menuThemes
+                current: String(Config.get("menu.style", ""))
+                onPicked: (v) => Config.set("menu.style", v === "" ? null : v)
+            }
         }
         SetRow {
-            title: "Verrouiller automatiquement après"; desc: "0 = jamais"
+            title: "Ouverture"; desc: "instantanée comme rofi, rapide, ou avec l'animation complète"
+            SetSeg {
+                options: [["0", "Instantanée"], ["0.4", "Rapide"], ["1", "Complète"]]
+                current: String(Config.get("menu.speed", 0.4))
+                onPicked: (v) => Config.set("menu.speed", v === "0.4" ? null : Number(v))
+            }
+        }
+    }
+
+    SetCard {
+        title: "Verrouillage"
+        resetKeys: ["lock.auto_minutes", "lock.screen_off_minutes", "lock.video_inhibit", "lock.pause_media"]
+        SetRow {
+            title: "Verrouiller automatiquement après"; desc: "0 = jamais · un jeu ou une fenêtre en plein écran l'empêche aussi"
             SetSlider { implicitWidth: 300; from: 0; to: 60; step: 1; suffix: " min"; value: Number(Config.get("lock.auto_minutes", 0))
                         onMoved: (v) => Config.set("lock.auto_minutes", v === 0 ? null : v) }
         }
@@ -63,9 +82,14 @@ ColumnLayout {
                         onMoved: (v) => Config.set("lock.screen_off_minutes", v === 0 ? null : v) }
         }
         SetRow {
-            title: "Pas de verrouillage pendant une vidéo"; desc: "lecteurs MPRIS en lecture, sauf la musique"
+            title: "Pas de verrouillage pendant une vidéo"; desc: "film, YouTube, Jellyfin… en lecture ; la musique (Spotify) ne bloque pas"
             SetSwitch { on: Config.get("lock.video_inhibit", true) !== false
                         onToggled: Config.set("lock.video_inhibit", Config.get("lock.video_inhibit", true) !== false ? false : null) }
+        }
+        SetRow {
+            title: "Mettre en pause au verrouillage"; desc: "musique et vidéos s'arrêtent quand l'écran se verrouille"
+            SetSwitch { on: Config.get("lock.pause_media", true) !== false
+                        onToggled: Config.set("lock.pause_media", Config.get("lock.pause_media", true) !== false ? false : null) }
         }
         SetRow {
             title: "Verrouiller maintenant"; desc: "SUPER+L"

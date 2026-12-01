@@ -7,6 +7,7 @@ GAMESCOPE_OPTIONS="False"
 FSR="True"
 HDR="False"
 MANGOHUD_OPTION="True"
+XENEON_GAP="True"           # Xeneon décollé pendant le jeu : le curseur ne peut pas y fuir ("False" = curseur libre)
 X11="True"            # BMW tourne mieux sous XWayland (Proton)
 
 # --- exports spécifiques à ce jeu ---

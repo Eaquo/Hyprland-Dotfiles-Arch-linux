@@ -10,8 +10,8 @@
 import kitty_custom_shader_types;
 
 // Couleurs injectées par wallust (template: ~/.config/wallust/templates/kitty-cursor-trail.slang)
-static const float4 TRAIL_COLOR = float4(246.0 / 255.0, 212.0 / 255.0, 79.0 / 255.0, 1.0);
-static const float4 TRAIL_COLOR_ACCENT = float4(190.0 / 255.0, 125.0 / 255.0, 109.0 / 255.0, 1.0);
+static const float4 TRAIL_COLOR = float4(79.0 / 255.0, 198.0 / 255.0, 72.0 / 255.0, 1.0);
+static const float4 TRAIL_COLOR_ACCENT = float4(117.0 / 255.0, 168.0 / 255.0, 113.0 / 255.0, 1.0);
 // Trail lifetime in seconds.
 static const float DURATION = 0.5;
 

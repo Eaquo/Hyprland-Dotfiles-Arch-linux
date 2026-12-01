@@ -74,7 +74,7 @@ hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(browser))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(editor))
 hl.bind(mainMod .. " + J", hl.dsp.exec_cmd(media))
 hl.bind(mainMod .. " + S", hl.dsp.exec_cmd(game))
-hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("wezterm"))
+hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("warp-terminal"))
 hl.bind(mainMod .. " + C", hl.dsp.exec_cmd(term .. " -e " .. btop))
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd(term .. " --class manga -e " .. manga))
 hl.bind(mainMod .. " + D", hl.dsp.exec_cmd("discord || (sleep 3s && hyprctl dispatch closewindow class:discord)"))
@@ -126,8 +126,10 @@ hl.bind(mainMod .. " + SHIFT + U", hl.dsp.window.move({ workspace = "special:mag
 -- ╚══════════════════════════════════════════════════════════════════════════╝
 
 hl.bind(mainMod .. " + ALT + R", hl.dsp.exec_cmd(scripts .. "/Refresh.sh"))
-hl.bind(mainMod .. " + ALT + E", hl.dsp.exec_cmd(scripts .. "/RofiEmoji.sh"))
-hl.bind(mainMod .. " + SHIFT + Z", hl.dsp.exec_cmd(scripts .. "/RofiSearch.sh"))
+-- Emojis, recherche web et presse-papiers : menus Quick-Bar (menus/scripts/emoji.sh, search.sh, clipboard.sh), plus rofi
+-- (emoji.sh lit toujours la liste des emojis dans scripts/RofiEmoji.sh)
+hl.bind(mainMod .. " + ALT + E", hl.dsp.exec_cmd("qs -p " .. qb .. "/shell.qml ipc call menu run emoji"))
+hl.bind(mainMod .. " + SHIFT + Z", hl.dsp.exec_cmd("qs -p " .. qb .. "/shell.qml ipc call menu run search"))
 -- Flou des fenêtres activé / désactivé (remplace scripts/ChangeBlur.sh, qui passait entre peu de flou et flou
 -- normal). Revient à « activé » au prochain rechargement de la config (Decorations.lua).
 hl.bind(mainMod .. " + SHIFT + B", function()
@@ -136,7 +138,7 @@ hl.bind(mainMod .. " + SHIFT + B", function()
 	hl.dispatch(hl.dsp.exec_cmd("notify-send -a Hyprland -u low -i " .. (on and "view-visible" or "view-hidden")
 		.. " 'Flou " .. (on and "activé" or "désactivé") .. "'"))
 end)
-hl.bind(mainMod .. " + ALT + V", hl.dsp.exec_cmd(scripts .. "/ClipManager.sh"))
+hl.bind(mainMod .. " + ALT + V", hl.dsp.exec_cmd("qs -p " .. qb .. "/shell.qml ipc call menu run clipboard"))
 -- SUPER+SHIFT+N : centre de notifications Quick-Bar (panels/NotifCenter.qml, bind généré dans Quick-Bar/hypr/quickbar.lua)
 -- hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd("swaync-client -t -sw"))
 

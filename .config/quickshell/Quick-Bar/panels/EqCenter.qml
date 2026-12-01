@@ -28,11 +28,13 @@ PanelWindow {
     property bool windowVisible: false
 
     // ── Profils audio : sortie + preset EQ d'un toucher ([[audio.profiles]] dans config.toml :
-    //    name, icon, sink = motif cherché dans le nom de la sortie, preset = preset EQ d'eq_control.py) ──
+    //    name, icon, sink = motif cherché dans le nom de la sortie, preset = preset EQ d'eq_control.py ; {iem} accepté) ──
     readonly property var profiles: Config.get("audio.profiles", [
         { name: "Casque Bose", icon: "󰋋", sink: "bose|wax|bluez", preset: "Bose-Music" },
-        { name: "KZ · Scarlett", icon: "󰟎", sink: "scarlett", preset: "KZ-HIFI" }
+        { name: "{iem} · Scarlett", icon: "󰟎", sink: "scarlett", preset: "{iem}-HIFI" }
     ])
+    // « {iem} » = écouteurs choisis (core/Headphones.qml) : le profil Scarlett suit ZS12 / Hexa / KZ
+    function fill(t) { return String(t || "").replace("{iem}", Headphones.iem) }
     function sinkFor(p) {
         const re = new RegExp(p.sink || "^$", "i")
         return Mixer.outputs.find(n => re.test([n.name, n.description, n.nickname].join(" "))) || null
@@ -42,7 +44,7 @@ PanelWindow {
         const s = sinkFor(p)
         if (!s) return
         Mixer.setOutput(s)
-        if (p.preset) { presetProc.command = ["python3", Quickshell.shellDir + "/scripts/audio/eq_control.py", "load_preset", p.preset]
+        if (p.preset) { presetProc.command = ["python3", Quickshell.shellDir + "/scripts/audio/eq_control.py", "load_preset", fill(p.preset)]
                         presetProc.running = false; presetProc.running = true }
     }
     property real p: 0                                  // ouverture 0 → 1
@@ -120,7 +122,7 @@ PanelWindow {
                                        font.family: Appearance.font.family; font.pixelSize: 24; color: Appearance.colors.accent }
                                 Column {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    Text { text: prof.modelData.name; font.family: Appearance.font.family; font.pixelSize: 14
+                                    Text { text: root.fill(prof.modelData.name); font.family: Appearance.font.family; font.pixelSize: 14
                                            font.weight: Font.DemiBold; color: Appearance.colors.fg }
                                     Text { text: prof.sink ? "EQ " + prof.modelData.preset : "non connecté"
                                            font.family: Appearance.font.family; font.pixelSize: 11; color: Appearance.colors.dim }

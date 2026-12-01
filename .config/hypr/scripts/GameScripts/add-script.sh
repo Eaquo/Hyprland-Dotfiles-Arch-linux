@@ -7,7 +7,7 @@
 #  - Nettoie les symlinks orphelins (jeux supprimés ou exclus).
 # =============================================================================
 
-SOURCE_DIR="/home/florian/.config/hypr/scripts/GameScripts"
+SOURCE_DIR="$HOME/.config/hypr/scripts/GameScripts"
 DEST_DIR="/usr/local/bin"
 SCRIPTS_ROOT=$(dirname "$SOURCE_DIR")   # .../hypr/scripts — pour reconnaître nos symlinks (même après renommage)
 

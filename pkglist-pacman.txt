@@ -1,99 +1,136 @@
 # =============================================================
-#  Paquets dépôts officiels (pacman / core,extra,multilib)
-#  Liste DÉDUITE des configs présentes — relis-la avant de lancer.
+#  Paquets des dépôts officiels (core, extra, multilib)
+#  Revue du 2026-12-01 : d'après ce que Quick-Bar et la config Hyprland utilisent vraiment
+#  (Quick-Bar › Réglages › Système › Dépendances fait la même vérification une fois installé).
 #  Une ligne = un paquet. # = commentaire, lignes vides ignorées.
 # =============================================================
 
-# --- Hyprland & Wayland (core) ---
+# --- Hyprland & Wayland ---
 hyprland
-hyprlock
+hyprlock                  # verrouillage de secours (l'écran de verrouillage de Quick-Bar d'abord)
 hypridle
-hyprpaper
 hyprpicker
 hyprcursor
 hyprland-protocols
+hyprsunset                # filtre de lumière bleue (Réglages rapides)
 xdg-desktop-portal-hyprland
 xdg-desktop-portal-gtk
 qt5-wayland
 qt6-wayland
-polkit-kde-agent
+polkit
+polkit-gnome              # agent d'authentification lancé par hypr/scripts/Polkit.sh
 
-# --- hyprpm : compilation des plugins Hyprland (hyprpm update / add) ---
-cmake
-meson
-cpio
-pkgconf
-gcc
+# --- Quick-Bar (Quickshell) ---
+quickshell
+qmltermwidget             # onglet Terminal du panneau tactile
+qt6-svg
+qt6-declarative
+qt6-5compat
+qt6-multimedia
+python
+python-tomlkit            # écriture de config.toml (Réglages)
+python-pillow
+python-watchdog           # surveillance RGB
+python-opencv             # effet Mana
+python-onnxruntime-cpu    # effet Mana (détourage)
+python-aiohttp            # onglet Discord
+python-websockets         # onglet Discord
+jq
+socat                     # flux d'événements Hyprland (scripts de jeux)
+fontconfig
+libnotify
+xdg-utils
+glib2
 
-# --- Terminal / shell ---
-kitty
-zsh
-fish
-starship
-
-# --- Barre / notif / launcher ---
-waybar
-swaync
-rofi          # rofi 2.x mainline (support Wayland intégré ; rofi-wayland est obsolète)
-wlogout
-
-# --- Fond d'écran / theming dynamique ---
-# awww = fork de swww (Provides/Replaces swww) → NE PAS ajouter swww, conflit.
-awww          # moteur de wallpaper (repo extra) ; remplace swww
-python-pywal
+# --- Couleurs et fonds d'écran (wallust 4 est compilé par install.sh) ---
+matugen
+awww
 imagemagick
+ffmpegthumbnailer
+librsvg
 
-# --- Outils desktop ---
+# --- Audio et média ---
+wireplumber
+libpulse
+playerctl
 cava
-mpv
-neovim
-ranger
-yazi
-fastfetch
-btop
-nwg-look
-nwg-displays
+easyeffects               # presets EQ (Quick-Bar › EQ)
+calf
+pavucontrol
 
-# --- Qt / GTK theming ---
+# --- Système et stats ---
+lm_sensors
+power-profiles-daemon
+smartmontools
+pacman-contrib            # module Mises à jour
+btop
+ncdu
+nvtop
+amdgpu_top
+lact                      # réglages GPU AMD
+ddcutil                   # luminosité des écrans
+
+# --- Réseau et appareils ---
+networkmanager
+network-manager-applet
+bluez
+bluez-utils
+blueman
+
+# --- Terminal / shell / outils ---
+kitty
+fish
+zsh
+starship
+fastfetch
+neovim
+yazi
+ranger                    # scratchpad pypr (SUPER+SHIFT+R)
+wl-clipboard
+cliphist
+grim
+slurp
+swappy
+wf-recorder
+swaync                    # facultatif : Quick-Bar a son propre démon de notifications
+wlogout                   # facultatif : menu d'alimentation de secours
+
+# --- Thème Qt / GTK ---
+nwg-look
 qt5ct
 qt6ct
 kvantum
 
-# --- Utilitaires Wayland / système ---
-grim
-slurp
-swappy
-cliphist
-wl-clipboard
-jq
-pamixer
-pavucontrol
-brightnessctl
-playerctl
-network-manager-applet
-networkmanager
-bluez
-bluez-utils
-blueman
-easyeffects
-polkit
-
-# --- Gaming ---
+# --- Jeux ---
 gamescope
 gamemode
 lib32-gamemode
 mangohud
 lib32-mangohud
 
-# --- SDDM + dépendances du thème (astronaut/qt6) ---
-sddm
-qt6-svg
-qt6-declarative
-qt6-5compat
+# --- RGB ---
+openrgb
 
-# --- Polices (typiques de ces dotfiles) ---
+# --- Connexion et démarrage ---
+sddm
+plymouth                  # écran de démarrage hypr-cachy-chase
+
+# --- Compilation : plugins hyprpm / hy3, wallust 4 ---
+base-devel
+git
+rust
+cmake
+meson
+ninja
+cpio
+pkgconf
+gcc
+
+# --- Polices ---
+ttf-jetbrains-mono
 ttf-jetbrains-mono-nerd
-ttf-font-awesome
+ttf-cascadia-code-nerd    # icônes de la barre
+ttf-fira-sans
 noto-fonts
 noto-fonts-emoji
 noto-fonts-cjk

@@ -9,6 +9,7 @@ HDR="False"
 MANGOHUD_OPTION="False"
 ANIMATION="True"
 WAYLAND_NATIVE="True"
+XENEON_GAP="False"          # curseur libre vers le Xeneon (jeu à la souris) : écran tactile toujours joignable
 
 # Détection : MTGA via Steam ne matche pas toujours le PID → fallback par classe
 GAME_CLASS_MATCH="MTGA|steam_app"

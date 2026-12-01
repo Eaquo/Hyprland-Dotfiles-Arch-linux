@@ -66,6 +66,14 @@ fi
 # mode Coding actif : c'est lui qui règle Windsurf (Quiet Light en clair) — ne pas l'écraser
 [ -f "$HOME/.cache/quickbar/coding-mode" ] || python3 /home/florian/.config/wallust/hooks/windsurf-theme.py &
 
+# Warp : il ne relit pas un thème modifié, seulement settings.toml à chaud → aller-retour de system_theme
+# (true puis false) = il recharge le thème wallust (~/.local/share/warp-terminal/themes/wallust.yaml) sans être relancé
+WS="$HOME/.config/warp-terminal/settings.toml"
+warp_sys() { local s; s=$(sed "s/^system_theme = .*/system_theme = $1/" "$WS") && printf '%s\n' "$s" > "$WS"; }  # même inode : la surveillance de Warp suit
+if pgrep -x warp >/dev/null && grep -q '^system_theme = false' "$WS" 2>/dev/null; then
+    warp_sys true; sleep 1; warp_sys false
+fi
+
 # Regenerate matugen colors if enabled in game launcher config
 LAUNCHER_CONFIG="$HOME/.config/quickshell/game-launcher/config.toml"
 if grep -q 'use_matugen\s*=\s*true' "$LAUNCHER_CONFIG" 2>/dev/null; then

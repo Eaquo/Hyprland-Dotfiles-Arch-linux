@@ -12,6 +12,8 @@ Scope {
     Variants {
         model: {
             var all = Quickshell.screens
+            // mode focus (services/FocusMode.qml, [focus] hide_bar) : pas de barre du tout
+            if (ShellState.focusMode && Config.get("focus.hide_bar", true) !== false) return []
             if (!ShellState.barMainOnly) return all
             // Écran principal = le plus grand (l'ultrawide, pas le tactile)
             var main = null, best = -1

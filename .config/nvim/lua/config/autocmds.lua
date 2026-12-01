@@ -6,7 +6,8 @@
 if vim.env.KITTY_WINDOW_ID and vim.fn.executable("kitty") == 1 then
   local function kitty(args) vim.system(vim.list_extend({ "kitty", "@" }, args), { text = true }) end
   local calm = function() kitty({ "load-config", "--override", "custom_shaders=cursor-trail-wallust" }) end
-  local restore = function() kitty({ "load-config" }) end
+  -- --ignore-overrides : sinon kitty garde l'override de calm() et la pluie ne revient pas après nvim
+  local restore = function() kitty({ "load-config", "--ignore-overrides" }) end
   local g = vim.api.nvim_create_augroup("kitty_shader", { clear = true })
   vim.api.nvim_create_autocmd("VimResume", { group = g, callback = calm })
   vim.api.nvim_create_autocmd({ "VimLeavePre", "VimSuspend" }, { group = g, callback = restore })

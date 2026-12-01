@@ -5,7 +5,9 @@
 # À relancer après chaque mise à jour de Hyprland.
 set -e
 
-ver=$(hyprctl version | grep -oP 'Tag:\s*v\K[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+ver=$(hyprctl version 2>/dev/null | grep -oP 'Tag:\s*v\K[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+# hors session Hyprland (install.sh depuis un TTY) : la version du paquet installé
+[ -z "$ver" ] && ver=$(pacman -Q hyprland 2>/dev/null | grep -oP '\s\K[0-9]+\.[0-9]+\.[0-9]+' | head -1)
 [ -z "$ver" ] && { echo "✖ version Hyprland introuvable"; exit 1; }
 minor=$(echo "$ver" | cut -d. -f1,2)          # ex. 0.55
 echo "Hyprland $ver (branche $minor)"

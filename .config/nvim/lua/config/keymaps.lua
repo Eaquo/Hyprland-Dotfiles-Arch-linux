@@ -10,10 +10,16 @@ vim.keymap.set("n", "<C-/>", function()
   Util.terminal(nil, { border = "none" })
 end, { desc = "Term with border" })
 
--- Borderless lazygit
+-- Lazygit flottant via snacks (aux couleurs du thème ; réglage dans plugins/craftzdog.lua)
 vim.keymap.set("n", "<leader>gg", function()
-  Util.terminal({ "lazygit" }, { cwd = Util.root(), esc_esc = false, ctrl_hjkl = false, border = "none" })
+  Snacks.lazygit({ cwd = LazyVim.root.git() })
 end, { desc = "Lazygit (root dir)" })
+
+-- + / - : incrémenter / décrémenter le nombre (ou la date, le booléen…) sous le curseur — extra dial
+keymap.set("n", "+", function() return require("dial.map").inc_normal() end, { expr = true, desc = "Incrémenter" })
+keymap.set("n", "-", function() return require("dial.map").dec_normal() end, { expr = true, desc = "Décrémenter" })
+keymap.set("v", "+", function() return require("dial.map").inc_visual() end, { expr = true, desc = "Incrémenter" })
+keymap.set("v", "-", function() return require("dial.map").dec_visual() end, { expr = true, desc = "Décrémenter" })
 
 keymap.del({ "n", "i", "v" }, "<A-j>")
 keymap.del({ "n", "i", "v" }, "<A-k>")

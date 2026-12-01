@@ -40,7 +40,8 @@ PanelWindow {
     readonly property var actions: [
         ["lock",     "󰌾", "Verrouiller", "l", 12, false, ["loginctl", "lock-session"]],
         ["suspend",  "󰤄", "Veille",      "u", 14, false, ["systemctl", "suspend"]],
-        ["logout",   "󰍃", "Déconnexion", "e", 11, true,  ["sh", "-c", "loginctl terminate-session \"$XDG_SESSION_ID\" || hyprctl dispatch exit"]],
+        // déconnexion : scripts/system/logout.sh (hyprshutdown, journal ~/.cache/quickbar/logout.log)
+        ["logout",   "󰍃", "Déconnexion", "e", 11, true,  [Quickshell.shellDir + "/scripts/system/logout.sh"]],
         ["reboot",   "󰜉", "Redémarrer",  "r", 13, true,  ["systemctl", "reboot"]],
         ["shutdown", "󰐥", "Éteindre",    "s", 1,  true,  ["systemctl", "poweroff"]],
         ["bios",     "󰘚", "BIOS",        "b", 10, true,  ["systemctl", "reboot", "--firmware-setup"]]

@@ -8,6 +8,13 @@ EQ_FILE    = f"{PRESET_DIR}/{EQ_NAME}.json"
 FREQS      = [32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384]
 
 def last_preset():
+    # EasyEffects 8 n'écrit easyeffectsrc qu'à sa fermeture → on lui demande directement ; le fichier en secours
+    try:
+        r = subprocess.run(["easyeffects", "-a", "output"], capture_output=True, text=True, timeout=3)
+        name = r.stdout.strip()
+        if r.returncode == 0 and name:
+            return name
+    except Exception: pass
     rc = f"{HOME}/.config/easyeffects/db/easyeffectsrc"
     try:
         for line in open(rc):

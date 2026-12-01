@@ -7,6 +7,7 @@ FSR="False"
 HDR="False"
 MANGOHUD_OPTION="True"
 ANIMATION="True"
+XENEON_GAP="True"           # Xeneon décollé pendant le jeu : le curseur ne peut pas y fuir ("False" = curseur libre)
 OPTION_AFTER=" -modded --nojoy"   # args après %command% ; -modded : charge les REDmod (mods/)
 
 # --- exports spécifiques à ce jeu ---

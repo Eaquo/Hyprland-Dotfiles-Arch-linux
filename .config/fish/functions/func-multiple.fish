@@ -42,8 +42,8 @@ function wall
         fzf --preview "kitty +kitten icat --clear --transfer-mode=memory --stdin=no --place=80x80@0x0 {}")
 
     if test -n "$wallpaper"
-        wallust run $wallpaper
-        # ou swww img $wallpaper --transition-type random
+        # même chemin que Quick-Bar : fond, couleurs wallust, GTK, mode Coding…
+        ~/.config/hypr/scripts/set-wallpaper.sh $wallpaper
     end
 end
 
@@ -100,8 +100,9 @@ end
 
 # Fish command history
 
-function history
-   builtin history --show-time='%F %T '
+# historique avec dates (« hist », pas « history » : la commande intégrée garde clear / delete / merge)
+function hist
+   builtin history --show-time='%F %T ' $argv
 end
 
 function backup --argument filename

@@ -31,8 +31,11 @@ done
 # hors ~/.config : thème GTK (sources scss + css compilé, sans node_modules) et scripts maison de ~/.local/bin
 rsync -a --delete "${DRY[@]}" "${EXCLUDES[@]}" --exclude 'node_modules/' --exclude '.idea/' \
     "$HOME/.themes/gtk/" .themes/gtk/ | sed "s|^|themes/gtk: |"
+# écran de démarrage Plymouth : sources seulement (le logo Hyprland, sous licence ARR, est téléchargé à l'installation)
+rsync -a --delete "${DRY[@]}" "${EXCLUDES[@]}" --exclude 'build/' --exclude 'hypr-header.svg' --exclude 'HYPRLAND-LOGO-LICENSE' \
+    "$HOME/.local/share/plymouth-hypr-cachy-chase/" plymouth/hypr-cachy-chase/ | sed "s|^|plymouth: |"
 mkdir -p .local/bin
-for f in thunar-zip send-to-jellyfin avalon-wallust fusion360 fusion-idmgr; do
+for f in thunar-zip send-to-jellyfin avalon-wallust fusion360 fusion-idmgr steam-add jarvis-panel jarvis-idle-stop; do
     [[ -e "$HOME/.local/bin/$f" ]] && rsync -a "${DRY[@]}" "$HOME/.local/bin/$f" .local/bin/ | sed "s|^|local/bin: |"
 done
 

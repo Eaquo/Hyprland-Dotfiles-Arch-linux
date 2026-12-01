@@ -6,10 +6,11 @@
 import QtQuick 2.15
 import QtQuick.Layouts 1.15
 import QtQuick.Controls 2.15
+import Qt5Compat.GraphicalEffects
 
 RowLayout {
 
-    spacing: root.font.pointSize
+    spacing: root.font.pointSize * 2
 
     property var suspend: ["Suspend", config.TranslateSuspend || textConstants.suspend, sddm.canSuspend]
     property var hibernate: ["Hibernate", config.TranslateHibernate || textConstants.hibernate, sddm.canHibernate]
@@ -36,12 +37,21 @@ RowLayout {
             hoverEnabled: true
             palette.buttonText: root.palette.text
             background: Rectangle {
-                height: 2
-                color: "transparent"
-                width: parent.width
-                border.width: parent.activeFocus ? 1 : 0
-                border.color: "transparent"
-                anchors.top: parent.bottom
+                radius: config.RoundCorners || height / 2
+                color: (parent.hovered || parent.activeFocus) ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.04)
+                border.width: (parent.hovered || parent.activeFocus) ? 2 : 1
+                border.color: (parent.hovered || parent.activeFocus) ? root.palette.highlight : Qt.rgba(1, 1, 1, 0.15)
+                Behavior on color { ColorAnimation { duration: 150 } }
+                Behavior on border.color { ColorAnimation { duration: 150 } }
+                // Halo néon au survol
+                layer.enabled: parent.hovered || parent.activeFocus
+                layer.effect: Glow {
+                    color: root.palette.highlight
+                    radius: 12
+                    samples: 25
+                    spread: 0.2
+                    transparentBorder: true
+                }
             }
             Keys.onReturnPressed: clicked()
             onClicked: {

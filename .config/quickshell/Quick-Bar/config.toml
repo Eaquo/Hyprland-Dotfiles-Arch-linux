@@ -68,9 +68,10 @@ dir    = "~/Pictures/wallpapers"
 videos = "~/Pictures/wallpapers/Video"
 
 [theme]
-palette        = "wallust"
-matugen_prefer = "less-saturation"
-matugen_mode   = "light"
+palette        = "matugen"
+matugen_prefer = "saturation"
+matugen_mode   = "smart"
+matugen_type = "scheme-content"
 
 [bar]
 height     = 38
@@ -84,7 +85,7 @@ right  = ["updates", "proxmox", "tray", "audio", "power"]
 
 [general]
 # Profil affiché dans l'accueil (nom vide = $USER, avatar par défaut ~/.face)
-avatar = "~/Eaquo_Assets/Edited Image.jpg"
+avatar = "/home/florian/Sdd_Windsurf/n8n_claude/Jellyfin/bot/assets/server-icon.png"
 # Terminal des actions de la barre (kitty, foot, alacritty, ghostty, wezterm, konsole…)
 
 [refresh]
@@ -92,11 +93,10 @@ health    = 3600
 localsend = 30
 
 [dashboard]
-tabs   = ["home", "stats", "battery", "kanban", "files", "wall", "eq"]
 height = 540
 
 [game]
-eq_preset = "HP"
+rgb_mode = "sequence_1"
 
 [session]
 
@@ -109,7 +109,7 @@ labels         = false
 launcher_style = "hive"
 
 [menu]
-style       = "minimal"
+style       = "glass"
 apps_layout = "hive"
 
 [lock]
@@ -117,3 +117,13 @@ auto_minutes = 10
 
 [coding]
 variant = "dark"
+
+[audio]
+iem = "Hexa"
+
+[devices]
+notify_disconnect = false
+
+[quicksettings]
+tiles = ["touch", "screen", "config", "bluetooth", "wifi", "caffeine", "focus", "dnd", "nightlight", "blur", "opacity", "power", "jarvis", "filter", "coding"]
+columns = 4

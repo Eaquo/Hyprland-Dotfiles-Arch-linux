@@ -16,6 +16,8 @@ ColumnLayout {
     property alias systemButtonVisibility: systemButtons.visible
     property alias clockVisibility: clock.visible
     property bool virtualKeyboardActive
+    // false sur les écrans secondaires : on garde l'horloge, on masque saisie + power.
+    property bool showInputs: true
 
     Clock {
         id: clock
@@ -27,6 +29,7 @@ ColumnLayout {
 
     Input {
         id: input
+        visible: showInputs
         Layout.alignment: Qt.AlignVCenter
         Layout.preferredHeight: root.height / 10
         Layout.leftMargin: p != "0" ? a == "left" ? -p : a == "right" ? p : 0 : 0
@@ -35,6 +38,7 @@ ColumnLayout {
 
     SystemButtons {
         id: systemButtons
+        visible: showInputs
         Layout.alignment: Qt.AlignHCenter | Qt.AlignBottom
         Layout.preferredHeight: root.height / 4
         Layout.maximumHeight: root.height / 4

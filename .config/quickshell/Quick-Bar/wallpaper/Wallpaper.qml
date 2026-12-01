@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import Quickshell.Io
 import qs.core
 
@@ -131,9 +132,13 @@ Scope {
                 fragmentShader: Qt.resolvedUrl("shaders/" + WallpaperState.glitchTheme + ".frag.qsb")
             }
 
-            // `time` avance seulement pendant un burst (coût nul au repos)
+            // Fond entièrement caché (fenêtre plein écran sur cet écran) : l'animation est figée, plus aucune image
+            // redessinée ; elle reprend telle quelle à la sortie du plein écran (rien de visible ne change)
+            readonly property bool covered: !!Hyprland.monitorFor(win.modelData)?.activeWorkspace?.hasFullscreen
+
+            // `time` avance seulement pendant un burst (coût nul au repos) et quand le fond est visible
             FrameAnimation {
-                running: glitch.intensity > 0.001
+                running: glitch.intensity > 0.001 && !win.covered
                 onTriggered: glitch.time += frameTime * WallpaperState.glitchSpeed
             }
 
@@ -163,7 +168,7 @@ Scope {
             // recouperait lui-même.
             Timer {
                 id: glitchTimer
-                running:  win.fxAllowed && !win.continuous
+                running:  win.fxAllowed && !win.continuous && !win.covered
                 repeat:   true
                 interval: WallpaperState.glitchInterval
                 onTriggered: {

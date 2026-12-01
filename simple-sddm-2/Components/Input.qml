@@ -15,6 +15,36 @@ Column {
     property Control exposeSession: sessionSelect.exposeSession
     property bool failed
 
+    // --- Accueil dynamique : "Welcome back, <user>" + citation cyberpunk ---
+    Column {
+        id: greetingBlock
+        width: parent.width / 2
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: root.font.pointSize * 0.2
+        bottomPadding: root.font.pointSize
+
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: (config.WelcomeText || "Welcome back") + (selectUser.currentText !== "" ? ", " + selectUser.currentText : "")
+            color: root.palette.text
+            font.family: root.font.family
+            font.pointSize: root.font.pointSize * 1.1
+            font.bold: true
+            font.capitalization: Font.Capitalize
+            renderType: Text.QtRendering
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: root.greetingQuote
+            color: root.palette.highlight
+            opacity: 0.85
+            font.family: root.font.family
+            font.pointSize: root.font.pointSize * 0.8
+            font.italic: true
+            renderType: Text.QtRendering
+        }
+    }
+
     Item {
         // change also in selectSession
         height: root.font.pointSize * 2
@@ -218,6 +248,8 @@ Column {
             placeholderText: config.TranslatePlaceholderUsername || textConstants.userName
             placeholderTextColor: config.placeholderColor
             selectByMouse: true
+            selectionColor: root.palette.highlight
+            selectedTextColor: config.BackgroundColor
             horizontalAlignment: TextInput.AlignHCenter
             renderType: Text.QtRendering
             onFocusChanged:{
@@ -225,11 +257,37 @@ Column {
                     selectAll()
             }
             background: Rectangle {
-                color: "#222222"
-                opacity: 0.2
-                border.color: "transparent"
-                border.width: parent.activeFocus ? 2 : 1
+                color: username.activeFocus ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.08)
+                border.color: Qt.rgba(1, 1, 1, 0.22)
+                border.width: username.activeFocus ? 2 : 1
                 radius: config.RoundCorners || 0
+
+                // Liseré néon animé : pulse au repos, s'efface au focus (le halo prend le relais)
+                Rectangle {
+                    anchors.fill: parent
+                    radius: parent.radius
+                    color: "transparent"
+                    border.color: root.palette.highlight
+                    border.width: 1
+                    property real pulse: 0.4
+                    opacity: username.activeFocus ? 0 : pulse
+                    SequentialAnimation on pulse {
+                        running: !username.activeFocus
+                        loops: Animation.Infinite
+                        NumberAnimation { from: 0.22; to: 0.65; duration: 1400; easing.type: Easing.InOutSine }
+                        NumberAnimation { from: 0.65; to: 0.22; duration: 1400; easing.type: Easing.InOutSine }
+                    }
+                }
+
+                // Halo néon (cyberpunk) au focus
+                layer.enabled: username.activeFocus
+                layer.effect: Glow {
+                    color: root.palette.highlight
+                    radius: 10
+                    samples: 21
+                    spread: 0.25
+                    transparentBorder: true
+                }
             }
             onAccepted: config.AllowBadUsernames == "false" ? sddm.login(username.text.toLowerCase(), password.text, sessionSelect.selectedSession) : sddm.login(username.text, password.text, sessionSelect.selectedSession)
             KeyNavigation.down: showPassword
@@ -339,6 +397,8 @@ Column {
             font.bold: true
             focus: config.ForcePasswordFocus == "true" ? true : false
             selectByMouse: true
+            selectionColor: root.palette.highlight
+            selectedTextColor: config.BackgroundColor
             echoMode: showPassword.checked ? TextInput.Normal : TextInput.Password
             placeholderText: config.TranslatePlaceholderPassword || textConstants.password
             placeholderTextColor: config.placeholderColor
@@ -347,11 +407,37 @@ Column {
             passwordMaskDelay: config.ForceHideCompletePassword == "true" ? undefined : 1000
             renderType: Text.QtRendering
             background: Rectangle {
-                color: "#222222"
-                opacity: 0.2
-                border.color: "transparent"
-                border.width: parent.activeFocus ? 2 : 1
+                color: password.activeFocus ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.08)
+                border.color: Qt.rgba(1, 1, 1, 0.22)
+                border.width: password.activeFocus ? 2 : 1
                 radius: config.RoundCorners || 0
+
+                // Liseré néon animé : pulse au repos, s'efface au focus (le halo prend le relais)
+                Rectangle {
+                    anchors.fill: parent
+                    radius: parent.radius
+                    color: "transparent"
+                    border.color: root.palette.highlight
+                    border.width: 1
+                    property real pulse: 0.4
+                    opacity: password.activeFocus ? 0 : pulse
+                    SequentialAnimation on pulse {
+                        running: !password.activeFocus
+                        loops: Animation.Infinite
+                        NumberAnimation { from: 0.22; to: 0.65; duration: 1400; easing.type: Easing.InOutSine }
+                        NumberAnimation { from: 0.65; to: 0.22; duration: 1400; easing.type: Easing.InOutSine }
+                    }
+                }
+
+                // Halo néon (cyberpunk) au focus
+                layer.enabled: password.activeFocus
+                layer.effect: Glow {
+                    color: root.palette.highlight
+                    radius: 10
+                    samples: 21
+                    spread: 0.25
+                    transparentBorder: true
+                }
             }
             onAccepted: config.AllowBadUsernames == "false" ? sddm.login(username.text.toLowerCase(), password.text, sessionSelect.selectedSession) : sddm.login(username.text, password.text, sessionSelect.selectedSession)
             KeyNavigation.down: loginButton
@@ -505,5 +591,16 @@ Column {
         interval: 2000
         onTriggered: failed = false
         running: false
+    }
+
+    // Multi-écran X11 : le focus clavier suit la souris (souvent un écran secondaire sans
+    // formulaire). L'écran principal prend le focus au démarrage → on tape direct le mdp.
+    Timer {
+        interval: 300
+        running: root.isPrimaryScreen && config.ForcePasswordFocus == "true"
+        onTriggered: {
+            password.Window.window.requestActivate()
+            password.forceActiveFocus()
+        }
     }
 }

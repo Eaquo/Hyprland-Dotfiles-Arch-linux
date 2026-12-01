@@ -28,7 +28,8 @@ Item {
         var out = ["Flat"]
         for (var i = 0; i < root.presets.length; i++) {
             var p = root.presets[i]
-            if (p !== "quickbar_eq" && p !== "Flat") out.push(p)
+            // seulement les presets du casque en cours (core/Headphones.qml)
+            if (p !== "quickbar_eq" && p !== "Flat" && Headphones.visible(p, root.currentPreset)) out.push(p)
         }
         return out
     }
@@ -303,6 +304,37 @@ Item {
                     }
 
                     Item { Layout.fillWidth: true; implicitWidth: 30 }
+
+                    // Écouteurs (core/Headphones.qml) : clic = modèle suivant → liste filtrée + son preset HIFI chargé
+                    Rectangle {
+                        implicitWidth: iemRow.implicitWidth + 20
+                        implicitHeight: 26
+                        radius: 13
+                        color: iemHov.hovered ? ColorUtils.applyAlpha(Appearance.colors.fg, 0.12) : ColorUtils.applyAlpha(Appearance.colors.fg, 0.07)
+                        border.color: ColorUtils.applyAlpha(Appearance.colors.fg, 0.12)
+                        border.width: 1
+                        Behavior on color { ColorAnimation { duration: Appearance.dur(120) } }
+                        Row {
+                            id: iemRow
+                            anchors.centerIn: parent
+                            spacing: 6
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: "󰋋"; font.family: Appearance.font.family
+                                   font.pixelSize: Appearance.font.small; color: Appearance.colors.accent }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: Headphones.iemName
+                                   font.family: Appearance.font.family; font.pixelSize: Appearance.font.small - 1
+                                   font.weight: Font.Medium; color: Appearance.colors.fg }
+                        }
+                        HoverHandler { id: iemHov; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            onTapped: {
+                                const m = Headphones.models
+                                const i = m.findIndex(x => x[0] === Headphones.iem)
+                                const next = m[(i + 1) % m.length][0]
+                                Config.set("audio.iem", next)
+                                root.loadPreset(next + "-HIFI")   // charge et rafraîchit les curseurs
+                            }
+                        }
+                    }
 
                     // Sélecteur de preset (liste déroulante)
                     Rectangle {

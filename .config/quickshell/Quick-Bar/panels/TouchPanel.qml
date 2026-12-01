@@ -75,6 +75,13 @@ Scope {
         const t = l[i]; l[i] = l[j]; l[j] = t
         saveTabs(l)
     }
+    // glisser-déposer dans l'éditeur d'onglets : la carte i va à la place j
+    function moveTabTo(i, j) {
+        if (i === j || j < 0 || j >= tabs.length) return
+        const l = tabs.slice()
+        l.splice(j, 0, l.splice(i, 1)[0])
+        saveTabs(l)
+    }
     // Page courante désactivée → bascule sur le 1er onglet visible.
     onVisibleTabsChanged: if (!visibleTabs.some(t => t.key === page) && visibleTabs.length) page = visibleTabs[0].key
 
@@ -222,7 +229,9 @@ Scope {
         // par l'OSK (à ajouter). Sur le Dashboard (écran principal) ça marche déjà.
         // OnDemand permanent : n'importe quel TextInput (recherche, Discord, Files…)
         // peut prendre le focus clavier au clic, sans le voler autrement.
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        // En jeu (sauf pause tactile SUPER+T) : jamais le clavier — un clic sur le Xeneon quand le curseur y glisse
+        // (tir, menu) lui donnait le clavier et le jeu le perdait (The Finals, 21/11/2026)
+        WlrLayershell.keyboardFocus: GameMode.active && !GameBreak.active ? WlrKeyboardFocus.None : WlrKeyboardFocus.OnDemand
         exclusionMode: ExclusionMode.Ignore
         anchors { top: true; left: true; right: true; bottom: true }
         color: Appearance.colors.bg
@@ -599,7 +608,7 @@ Scope {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "Onglets — glisser pour parcourir, tap pour activer, ◀ ▶ pour réorganiser"
+                    text: "Onglets — glisser pour parcourir · appui long puis glisser pour déplacer · tap sur l'interrupteur pour activer"
                     font.family: Appearance.font.family; font.pixelSize: 22; font.weight: Font.Bold
                     color: Appearance.colors.fg
                 }
@@ -646,19 +655,54 @@ Scope {
                             readonly property real dist: (x + width / 2 - tabView.contentX - tabView.width / 2) / (width + tabView.spacing)
                             readonly property real ad: Math.min(Math.abs(dist), 4)
                             // carte centrale agrandie (×1,2), puis décroissance douce vers les bords
-                            scale: ad < 1 ? 1.2 - ad * 0.3 : 0.9 - (ad - 1) * 0.08
-                            z: 10 - ad
-                            transform: Rotation { origin.x: card.width / 2; origin.y: card.height / 2; axis { x: 0; y: 1; z: 0 }
-                                                  angle: Math.max(-40, Math.min(40, -card.dist * 14)) }
+                            // carte soulevée (appui long) : plus grande, au premier plan, à plat, suit le doigt / la souris
+                            readonly property bool lifted: grab.lifted
+                            scale: lifted ? 1.3 : ad < 1 ? 1.2 - ad * 0.3 : 0.9 - (ad - 1) * 0.08
+                            Behavior on scale { enabled: card.lifted || grab.wasLifted; NumberAnimation { duration: Appearance.dur(140) } }
+                            z: lifted ? 100 : 10 - ad
+                            transform: [
+                                Rotation { origin.x: card.width / 2; origin.y: card.height / 2; axis { x: 0; y: 1; z: 0 }
+                                           angle: card.lifted ? 0 : Math.max(-40, Math.min(40, -card.dist * 14)) },
+                                Translate { x: grab.dx }
+                            ]
                             anchors.verticalCenter: parent ? parent.verticalCenter : undefined   // y est ignoré par ListView
                             width: 168; height: 250; radius: 20
                             color: modelData.on ? ColorUtils.applyAlpha(wcol, 0.22) : ColorUtils.applyAlpha(Appearance.colors.bg, 0.6)
-                            border.width: modelData.on ? 2 : 1
-                            border.color: modelData.on ? wcol : ColorUtils.applyAlpha(Appearance.colors.fg, 0.1)
+                            border.width: lifted ? 3 : modelData.on ? 2 : 1
+                            border.color: lifted ? Appearance.colors.accent : modelData.on ? wcol : ColorUtils.applyAlpha(Appearance.colors.fg, 0.1)
                             opacity: (modelData.on ? 1 : 0.55) * (1 - ad * 0.16)
                             Behavior on color { ColorAnimation { duration: Appearance.dur(140) } }
-                            MouseArea { anchors.fill: parent; onClicked: tabView.currentIndex = card.index   // centre (et ne ferme pas)
-                                        onWheel: (w) => w.accepted = false }          // une MouseArea garde la molette : on la laisse au carrousel
+                            // tap = centrer la carte ; appui long (0,35 s) puis glisser = la déplacer (doigt ou souris),
+                            // posée à la place la plus proche au relâchement ; pendant ce temps le carrousel ne défile plus
+                            MouseArea {
+                                id: grab
+                                anchors.fill: parent
+                                pressAndHoldInterval: 350
+                                property bool lifted: false
+                                property bool wasLifted: false
+                                property real sx: 0
+                                property real dx: 0
+                                preventStealing: lifted
+                                readonly property int target: Math.max(0, Math.min(root.tabs.length - 1,
+                                                                card.index + Math.round(dx / (card.width + tabView.spacing))))
+                                function drop(apply) {
+                                    if (!lifted) return
+                                    const from = card.index, to = target
+                                    lifted = false; dx = 0; tabView.interactive = true
+                                    if (apply && to !== from) { tabView.keep = to; root.moveTabTo(from, to) }
+                                }
+                                onPressed: wasLifted = false
+                                onPressAndHold: (m) => {
+                                    lifted = true; wasLifted = true; tabView.interactive = false
+                                    sx = mapToItem(tabView, m.x, m.y).x; dx = 0
+                                    GameBreak.extend()
+                                }
+                                onPositionChanged: (m) => { if (lifted) dx = mapToItem(tabView, m.x, m.y).x - sx }
+                                onReleased: drop(true)
+                                onCanceled: drop(false)
+                                onClicked: if (!wasLifted) tabView.currentIndex = card.index   // centre (et ne ferme pas)
+                                onWheel: (w) => w.accepted = false          // une MouseArea garde la molette : on la laisse au carrousel
+                            }
 
                             Column {
                                 anchors.horizontalCenter: parent.horizontalCenter

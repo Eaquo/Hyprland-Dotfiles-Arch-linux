@@ -134,7 +134,13 @@ ShellRoot {
         target: "notifications"
         function toggle() { if (!Popups.notifCenterOpen) Popups.closeAll(); Popups.notifCenterOpen = !Popups.notifCenterOpen }
         function clear()  { NotificationService.dismissAll() }
-        function dnd()    { ShellState.dnd = !ShellState.dnd }
+        // SUPER+ALT+N : couper / rétablir les notifications, confirmé par l'île (elle-même pas une notification)
+        function dnd() {
+            ShellState.dnd = !ShellState.dnd
+            Island.show({ title: ShellState.dnd ? "Notifications coupées" : "Notifications rétablies",
+                          sub: ShellState.dnd ? "seules les urgentes passent · SUPER+ALT+N pour rétablir" : "",
+                          glyph: ShellState.dnd ? "󰂛" : "󰂚", accent: Appearance.colors.accent })
+        }
     }
     LazyLoader { id: altTabL; property bool alive: false; active: Popups.altTabWanted || alive
         onAliveChanged: if (alive) Popups.altTabWanted = false

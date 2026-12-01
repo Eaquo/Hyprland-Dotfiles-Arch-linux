@@ -1,35 +1,22 @@
 # =============================================================
 #  Paquets AUR (installés via yay)
-#  Liste DÉDUITE — certains noms peuvent varier, le script
-#  continue si un paquet échoue (et te le liste à la fin).
+#  Revue du 2026-12-01. Le script continue si un paquet échoue (et le liste à la fin).
+#  Retirés : AGS, rofi, waybar, neofetch, zed, hyprpaper, pywal (plus utilisés depuis Quick-Bar).
+#  wallust n'est plus ici : la config est au format v4, compilée par install.sh (le paquet AUR est en v3).
 # =============================================================
 
-# --- Shells QML / barres custom ---
-quickshell-git
-aylurs-gtk-shell-git
+# --- Fonds d'écran ---
+gslapper                  # fond d'écran vidéo
 
-# --- Theming dynamique ---
-wallust
-matugen
-rofi
+# --- Quick-Bar ---
+wvkbd                     # clavier tactile (Discord, Terminal du panneau tactile)
+python-openrgb-git        # contrôleur RGB
+localsend-bin             # module LocalSend
+pyprland-git              # scratchpads (Spotify, terminal, ranger)
 
-# --- Spotify ---
-spicetify-cli-git
+# --- Polices ---
+ttf-font-awesome
 
-# --- Pyprland (plugins Hyprland: scratchpads, etc.) ---
-pyprland-git
-
-# --- RGB ---
-openrgb
-
-# --- Navigateur (profil .zen présent) ---
+# --- Applications ---
 zen-browser-bin
-
-# --- Éditeur ---
-zed
-
-# --- Divers ---
-neofetch
-
-# --- À VÉRIFIER MANUELLEMENT (outil perso, nom AUR incertain) ---
-# vader5d     # référencé dans Startup_Apps.conf — non essentiel
+spicetify-cli-git         # thème Spotify (facultatif)

@@ -40,32 +40,10 @@ for k in ("editor.tokenColorCustomizations", "editor.semanticTokenColorCustomiza
 f.write_text(json.dumps(s, indent=4, ensure_ascii=False))
 PY
 }
-# opacité des fenêtres : notée avant de passer à 1, remise telle quelle à la sortie (un rechargement de Hyprland ne
-# la rétablit pas) ; les fenêtres ouvertes pendant le mode sont opaques par une règle temporaire
-OP="$M.opacite"
-opaque() {
-    lua=""
-    for a in $(hyprctl clients -j | python3 -I -c "import json,sys; [print(c['address']) for c in json.load(sys.stdin)]"); do
-        if ! grep -q "^$a " "$OP" 2>/dev/null; then
-            echo "$a $(hyprctl getprop "address:$a" opacity) $(hyprctl getprop "address:$a" opacity_inactive)" >> "$OP"
-        fi
-        lua="$lua hl.dispatch(hl.dsp.window.set_prop({ window = 'address:$a', prop = 'opacity', value = '1.0 override' }))"
-        lua="$lua hl.dispatch(hl.dsp.window.set_prop({ window = 'address:$a', prop = 'opacity_inactive', value = '1.0 override' }))"
-    done
-    hyprctl eval "hl.window_rule({ match = { class = '.*' }, opacity = '1.0 override 1.0 override' })$lua" >/dev/null 2>&1 || true
-}
-restore_opacity() {
-    [ -f "$OP" ] || return 0
-    lua=""
-    while read -r a o oi; do
-        case "$o$oi" in *[!0-9.]*|"") continue ;; esac          # fenêtre fermée depuis : getprop vide
-        lua="$lua hl.dispatch(hl.dsp.window.set_prop({ window = 'address:$a', prop = 'opacity', value = '$o' }))"
-        lua="$lua hl.dispatch(hl.dsp.window.set_prop({ window = 'address:$a', prop = 'opacity_inactive', value = '$oi' }))"
-    done < "$OP"
-    rm -f -- "$OP"
-    hyprctl reload >/dev/null 2>&1 || true                      # retire la règle temporaire
-    [ -n "$lua" ] && hyprctl eval "$lua" >/dev/null 2>&1 || true
-}
+# opacité des fenêtres : scripts/system/opacity.sh (partagé avec la tuile « Transparence »)
+OPACITY="$(dirname "$0")/opacity.sh"
+opaque() { "$OPACITY" opaque; }
+restore_opacity() { "$OPACITY" restore; }
 refresh() {
     pkill -USR1 -x kitty 2>/dev/null || true
     bash "$HOME/.config/hypr/scripts/Refresh.sh" >/dev/null 2>&1 &

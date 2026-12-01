@@ -33,7 +33,7 @@
     {
       "type": "packages",
       "key": "{#green} ├─",
-      "format": "{9} (pacman)"
+      "format": "{pacman} (pacman), {flatpak-system} (flatpak)"
     },
     {
       "type": "shell",
@@ -72,12 +72,9 @@
       "format": "{#12}┣━━━━━━━━━━━━━ Hyprland Information ━━━━━━━━┫"
     },
     {
-      "type": "de",
-      "key": "{#yellow} ╭─"
-    },
-    {
       "type": "wm",
-      "key": "{#yellow} ├─"
+      "key": "{#yellow} ╭─",
+      "format": "\uf359 {pretty-name} {version} ({protocol-name})"
     },
     {
       "type": "terminal",

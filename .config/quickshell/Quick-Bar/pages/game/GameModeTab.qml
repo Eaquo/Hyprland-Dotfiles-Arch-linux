@@ -56,14 +56,37 @@ Item {
     property real peakCpuT: 0
     property real peakGpuT: 0
     property real peakCpu: 0
-    property var gpuHist: []                         // charge GPU, 2 dernières minutes (vue sans MangoHud)
+    property var gpuHist: []                         // relevés GPU, 2 dernières minutes (vue sans MangoHud)
+    function gpuSnap() {
+        return { busy: root.g.busy || 0, temp: SysData.gpuT, power: root.g.power || 0,
+                 vram: (root.g.vramUsed || 0) / 1073741824, clock: root.g.sclk || 0, fan: root.g.fan || 0 }
+    }
+    // Compteur rond : un tap passe à la mesure suivante, mémorisée (ShellState.statsPrefs.gameGpu).
+    // top = valeur pleine échelle (0 = le max vu, pour la fréquence et le ventilo) ; hi = case du bandeau mise en couleur
+    readonly property var gpuViews: [
+        { key: "busy",  label: "CHARGE %",       top: 100, hi: -1 },
+        { key: "temp",  label: "JUNCTION °C",    top: 110, hi: 0 },
+        { key: "power", label: "CONSO W",        top: root.g.powerCap || 280, hi: 2 },
+        { key: "vram",  label: "VRAM GO",        top: (root.g.vramTotal || 0) / 1073741824 || 16, hi: 3 },
+        { key: "clock", label: "FRÉQUENCE MHZ",  top: 0, hi: 4 },
+        { key: "fan",   label: "VENTILO TR/MIN", top: 0, hi: -1 }
+    ]
+    readonly property int gpuViewIdx: Math.max(0, gpuViews.findIndex(v => v.key === ShellState.statsPrefs.gameGpu))
+    readonly property var gpuView: gpuViews[gpuViewIdx]
+    readonly property var gpuVals: gpuHist.map(s => s[gpuView.key] || 0)
+    readonly property real gpuNow: gpuSnap()[gpuView.key]
+    readonly property real gpuTop: gpuView.top || Math.max(1, gpuNow, ...gpuVals) * 1.1
+    function nextGpuView() {
+        SysData.setPref("gameGpu", gpuViews[(gpuViewIdx + 1) % gpuViews.length].key)
+        GameBreak.extend()
+    }
     Connections { target: GameMode; function onStartedAtChanged() { root.peakCpuT = 0; root.peakGpuT = 0; root.peakCpu = 0 } }
     Connections {
         target: SysData
         function onHistRevChanged() {
             root.peakCpuT = Math.max(root.peakCpuT, SysData.cpuT); root.peakGpuT = Math.max(root.peakGpuT, SysData.gpuT)
             root.peakCpu = Math.max(root.peakCpu, SysData.cpu)
-            if (!root.hasFps) root.gpuHist = root.gpuHist.concat([root.g.busy || 0]).slice(-120)
+            if (!root.hasFps) root.gpuHist = root.gpuHist.concat([root.gpuSnap()]).slice(-120)
         }
     }
 
@@ -521,6 +544,7 @@ Item {
                 border.width: 1; border.color: ColorUtils.applyAlpha(gauge.col, 0.35)
                 opacity: root.rise(1)
                 transform: Translate { y: (1 - root.rise(1)) * 30 }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.nextGpuView() }
                 // en-tête, comme l'oscilloscope
                 Row {
                     x: 22; y: 22
@@ -540,56 +564,184 @@ Item {
                     readonly property real size: Math.min(parent.height - 40 - 78 - 6, parent.width - 40, 440)
                     width: size; height: size
                     readonly property var t: root.tile("gpu")
-                    readonly property real frac: Math.max(0, Math.min(1, Number(t.value) / 100))
-                    readonly property color col: t.col
+                    readonly property color col: root.gpuView.key === "temp" ? tcol : t.col
                     readonly property real r: size / 2
 
                     readonly property real tf: Math.max(0, Math.min(1, SysData.gpuT / 110))
                     readonly property color tcol: root.vis(SysData.tgpuCol)
                     onColChanged: radar.requestPaint()
-                    Connections { target: root; function onGpuHistChanged() { radar.requestPaint() } }
+                    Connections { target: root; function onGpuHistChanged() { radar.requestPaint() }
+                                  function onGpuViewChanged() { radar.requestPaint() } }
 
-                    // Radar : les 120 dernières secondes de charge enroulées en cercle (la plus récente
-                    // en haut, l'historique s'efface dans le sens des aiguilles), un trait fin par seconde
+                    // Un dessin par mesure (repeint à chaque relevé, une fois par seconde — rien n'anime en continu)
                     Canvas {
                         id: radar
                         anchors.fill: parent
                         onWidthChanged: requestPaint()
-                        onPaint: {
-                            const g = getContext("2d"), R = width / 2, a = root.gpuHist, N = 120
-                            const r0 = R * 0.56, span = R * 0.36, c = String(gauge.col)
-                            g.clearRect(0, 0, width, height)
-                            // cercles de repère (0, 50, 100 %)
+                        readonly property real a0: Math.PI * 0.75          // arcs « compteur » : 270° ouverts en bas
+                        readonly property real sweep: Math.PI * 1.5
+                        function clamp(v) { return Math.max(0, Math.min(1, v)) }
+                        function arc(g, R, r, from, to, col, w, cap) {
+                            g.strokeStyle = col; g.lineWidth = w; g.lineCap = cap || "round"
+                            g.beginPath(); g.arc(R, R, r, from, to); g.stroke()
+                        }
+                        function tick(g, R, ang, r1, r2) {
+                            g.beginPath(); g.moveTo(R + Math.cos(ang) * r1, R + Math.sin(ang) * r1)
+                            g.lineTo(R + Math.cos(ang) * r2, R + Math.sin(ang) * r2); g.stroke()
+                        }
+                        // historique normalisé 0..1, la mesure en cours en dernier
+                        function series() { return root.gpuVals.map(v => clamp(v / root.gpuTop)) }
+                        function histAngle(i, n) { return -Math.PI / 2 - (n - 1 - i) / 120 * Math.PI * 2 * 0.98 }
+
+                        // CHARGE — radar : 120 s enroulées en cercle, la plus récente en haut, un trait par seconde
+                        function paintBusy(g, R) {
+                            const a = series(), r0 = R * 0.56, span = R * 0.36
                             g.lineWidth = 1
                             for (const k of [0, 0.5, 1]) {
                                 g.strokeStyle = ColorUtils.applyAlpha(Appearance.colors.fg, k === 0 ? 0.12 : 0.05)
                                 g.beginPath(); g.arc(R, R, r0 + span * k, 0, Math.PI * 2); g.stroke()
                             }
                             g.lineCap = "round"; g.lineWidth = Math.max(1.6, R * 0.012)
-                            g.shadowColor = c; g.shadowBlur = 10
+                            g.shadowColor = String(gauge.col); g.shadowBlur = 10
                             for (let i = 0; i < a.length; i++) {
-                                const age = (a.length - 1 - i) / N                // 0 = maintenant
-                                const ang = -Math.PI / 2 - age * Math.PI * 2 * 0.98
-                                const v = Math.max(0.02, Math.min(1, a[i] / 100))
-                                g.strokeStyle = ColorUtils.applyAlpha(gauge.col, 1 - age * 0.85)
-                                g.beginPath()
-                                g.moveTo(R + Math.cos(ang) * r0, R + Math.sin(ang) * r0)
-                                g.lineTo(R + Math.cos(ang) * (r0 + span * v), R + Math.sin(ang) * (r0 + span * v))
-                                g.stroke()
+                                const ang = histAngle(i, a.length), v = Math.max(0.02, a[i])
+                                g.strokeStyle = ColorUtils.applyAlpha(gauge.col, 1 - (a.length - 1 - i) / 120 * 0.85)
+                                tick(g, R, ang, r0, r0 + span * v)
                             }
                             g.shadowBlur = 0
-                            // la mesure en cours : un point au bout
                             if (a.length) {
-                                const v = Math.max(0.02, Math.min(1, a[a.length - 1] / 100))
+                                const v = Math.max(0.02, a[a.length - 1])
                                 g.fillStyle = Appearance.colors.fg
                                 g.beginPath(); g.arc(R, R - r0 - span * v, R * 0.022, 0, Math.PI * 2); g.fill()
                             }
+                        }
+
+                        // TEMPÉRATURE — trois arcs concentriques (junction, edge, mémoire) sur 0–110 °C,
+                        // graduations tous les 10 °C et repère du seuil d'alerte (Réglages › Stats)
+                        function paintTemp(g, R) {
+                            const A = Appearance.colors, alert = ShellState.statsPrefs.gpuAlert || 95
+                            const rows = [["JCT", root.g.junction || 0, R * 0.86, gauge.col],
+                                          ["EDGE", root.g.edge || 0, R * 0.75, root.vis(SysData.lvl(root.g.edge || 0, alert - 20, alert - 8, A.color13))],
+                                          ["MEM", root.g.mem || 0, R * 0.64, root.vis(SysData.lvl(root.g.mem || 0, alert - 12, alert, A.color11))]]
+                            g.strokeStyle = ColorUtils.applyAlpha(A.fg, 0.18); g.lineWidth = 1
+                            for (let t = 0; t <= 110; t += 10)
+                                tick(g, R, a0 + sweep * t / 110, R * 0.93, R * (t % 50 === 0 ? 0.97 : 0.95))
+                            g.strokeStyle = A.color4; g.lineWidth = 3
+                            tick(g, R, a0 + sweep * alert / 110, R * 0.58, R * 0.97)
+                            g.font = Math.round(R * 0.045) + "px 'JetBrains Mono'"; g.textAlign = "center"; g.textBaseline = "middle"
+                            for (const [lab, v, r, col] of rows) {
+                                arc(g, R, r, a0, a0 + sweep, ColorUtils.applyAlpha(A.fg, 0.07), R * 0.06)
+                                g.shadowColor = String(col); g.shadowBlur = 12
+                                arc(g, R, r, a0, a0 + sweep * Math.max(0.01, clamp(v / 110)), col, R * 0.06)
+                                g.shadowBlur = 0
+                                g.fillStyle = col
+                                g.fillText(lab + " " + Math.round(v) + "°", R, R + r)
+                            }
+                        }
+
+                        // CONSO — 40 segments sur 270° jusqu'à la limite de puissance ; les derniers virent à l'alerte,
+                        // un repère marque le pic de la session
+                        function paintPower(g, R) {
+                            const A = Appearance.colors, n = 40, f = clamp(root.gpuNow / root.gpuTop)
+                            const peak = clamp(Math.max(root.gpuNow, ...root.gpuVals) / root.gpuTop)
+                            g.lineCap = "round"; g.lineWidth = Math.max(3, R * 0.03)
+                            for (let i = 0; i < n; i++) {
+                                const p = i / (n - 1), ang = a0 + sweep * p
+                                const lit = p <= f
+                                const col = p > 0.92 ? A.color4 : p > 0.8 ? A.color12 : gauge.col
+                                g.strokeStyle = lit ? col : ColorUtils.applyAlpha(A.fg, 0.08)
+                                g.shadowColor = String(col); g.shadowBlur = lit ? 10 : 0
+                                tick(g, R, ang, R * 0.66, R * (i % 5 === 0 ? 0.92 : 0.86))
+                            }
+                            g.shadowBlur = 0
+                            const pa = a0 + sweep * peak
+                            g.fillStyle = A.fg
+                            g.beginPath(); g.arc(R + Math.cos(pa) * R * 0.96, R + Math.sin(pa) * R * 0.96, R * 0.018, 0, Math.PI * 2); g.fill()
+                            g.font = Math.round(R * 0.045) + "px 'JetBrains Mono'"; g.textAlign = "center"; g.textBaseline = "middle"
+                            g.fillStyle = A.dim
+                            g.fillText("LIMITE " + Math.round(root.gpuTop) + " W", R, R + R * 0.82)
+                        }
+
+                        // VRAM — un bloc par Go tout autour ; le bloc en cours de remplissage est à moitié éclairé
+                        function paintVram(g, R) {
+                            const A = Appearance.colors, n = Math.max(1, Math.round(root.gpuTop)), used = root.gpuNow
+                            const gap = 0.05, seg = Math.PI * 2 / n
+                            for (let i = 0; i < n; i++) {
+                                const from = -Math.PI / 2 + i * seg + gap / 2, to = from + seg - gap
+                                const fill = clamp(used - i)
+                                arc(g, R, R * 0.78, from, to, ColorUtils.applyAlpha(A.fg, 0.07), R * 0.16, "butt")
+                                if (fill > 0) {
+                                    g.shadowColor = String(gauge.col); g.shadowBlur = 12
+                                    arc(g, R, R * 0.78, from, to, ColorUtils.applyAlpha(gauge.col, 0.25 + 0.75 * fill), R * 0.16, "butt")
+                                    g.shadowBlur = 0
+                                }
+                            }
+                            g.font = Math.round(R * 0.045) + "px 'JetBrains Mono'"; g.textAlign = "center"; g.textBaseline = "middle"
+                            g.fillStyle = A.dim
+                            g.fillText("SUR " + n + " GO", R, R + R * 0.56)
+                        }
+
+                        // FRÉQUENCE — courbe polaire fermée des 120 s (rayon = fréquence), remplie en transparence
+                        function paintClock(g, R) {
+                            const a = series(), r0 = R * 0.6, span = R * 0.34
+                            g.lineWidth = 1
+                            for (const k of [0, 0.5, 1]) {
+                                g.strokeStyle = ColorUtils.applyAlpha(Appearance.colors.fg, 0.06)
+                                g.beginPath(); g.arc(R, R, r0 + span * k, 0, Math.PI * 2); g.stroke()
+                            }
+                            if (a.length < 2) return
+                            g.beginPath()
+                            for (let i = 0; i < a.length; i++) {
+                                const ang = histAngle(i, a.length), r = r0 + span * a[i]
+                                const x = R + Math.cos(ang) * r, y = R + Math.sin(ang) * r
+                                i ? g.lineTo(x, y) : g.moveTo(x, y)
+                            }
+                            g.fillStyle = ColorUtils.applyAlpha(gauge.col, 0.12); g.fill()
+                            g.strokeStyle = gauge.col; g.lineWidth = Math.max(1.5, R * 0.01); g.lineJoin = "round"
+                            g.shadowColor = String(gauge.col); g.shadowBlur = 10; g.stroke(); g.shadowBlur = 0
+                            const r = r0 + span * a[a.length - 1]
+                            g.fillStyle = Appearance.colors.fg
+                            g.beginPath(); g.arc(R, R - r, R * 0.022, 0, Math.PI * 2); g.fill()
+                        }
+
+                        // VENTILO — couronne d'ailettes de turbine, éclairées selon le régime ; elle avance d'un cran
+                        // à chaque relevé selon la vitesse (pas d'animation continue) ; arc extérieur = régime
+                        function paintFan(g, R) {
+                            const A = Appearance.colors, f = clamp(root.gpuNow / root.gpuTop), n = 28
+                            const turn = root.gpuVals.reduce((s, v) => s + v, 0) / 900      // angle cumulé ∝ tours faits
+                            g.lineCap = "round"; g.lineWidth = Math.max(2, R * 0.02)
+                            g.strokeStyle = root.gpuNow > 0 ? ColorUtils.applyAlpha(gauge.col, 0.35 + 0.65 * f) : ColorUtils.applyAlpha(A.fg, 0.12)
+                            g.shadowColor = String(gauge.col); g.shadowBlur = root.gpuNow > 0 ? 8 : 0
+                            for (let i = 0; i < n; i++) {
+                                const ang = turn + i * Math.PI * 2 / n, r1 = R * 0.6, r2 = R * 0.84
+                                g.beginPath()
+                                g.moveTo(R + Math.cos(ang) * r1, R + Math.sin(ang) * r1)
+                                g.quadraticCurveTo(R + Math.cos(ang + 0.12) * R * 0.74, R + Math.sin(ang + 0.12) * R * 0.74,
+                                                   R + Math.cos(ang + 0.32) * r2, R + Math.sin(ang + 0.32) * r2)
+                                g.stroke()
+                            }
+                            g.shadowBlur = 0
+                            arc(g, R, R * 0.92, a0, a0 + sweep, ColorUtils.applyAlpha(A.fg, 0.07), R * 0.025)
+                            if (f > 0) arc(g, R, R * 0.92, a0, a0 + sweep * f, gauge.col, R * 0.025)
+                            if (root.gpuNow <= 0) {
+                                g.font = Math.round(R * 0.045) + "px 'JetBrains Mono'"; g.textAlign = "center"; g.textBaseline = "middle"
+                                g.fillStyle = A.dim; g.fillText("ARRÊTÉ (MODE 0 RPM)", R, R + R * 0.5)
+                            }
+                        }
+
+                        onPaint: {
+                            const g = getContext("2d"), R = width / 2
+                            const draw = { busy: paintBusy, temp: paintTemp, power: paintPower, vram: paintVram,
+                               clock: paintClock, fan: paintFan }
+                            g.reset()
+                            draw[root.gpuView.key](g, R)
                         }
                     }
                     // anneau extérieur très fin : la température
                     Shape {
                         id: tring
                         anchors.fill: parent
+                        visible: ["busy", "clock", "vram"].includes(root.gpuView.key)   // les autres dessins ont leur propre bord
                         preferredRendererType: Shape.CurveRenderer
                         readonly property real rr: gauge.r * 0.97
                         ShapePath {
@@ -610,17 +762,33 @@ Item {
                     Column {
                         anchors.centerIn: parent
                         anchors.verticalCenterOffset: 6
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: gauge.t.value
+                        Text { anchors.horizontalCenter: parent.horizontalCenter
+                               text: root.gpuView.key === "vram" ? root.gpuNow.toFixed(1).replace(".", ",") : Math.round(root.gpuNow)
                                font.family: root.face; font.pixelSize: gauge.size * 0.2; font.weight: Font.Light; color: Appearance.colors.fg }
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "CHARGE %"
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: root.gpuView.label
                                font.family: root.face; font.pixelSize: 11; font.letterSpacing: 5; color: gauge.col }
+                        // sous-ligne : la température (la charge quand c'est la température qui est affichée)
                         Text { anchors.horizontalCenter: parent.horizontalCenter; topPadding: 6
-                               text: Math.round(SysData.gpuT) + " °C"
-                               font.family: "JetBrains Mono"; font.pixelSize: 12; color: gauge.tcol }
+                               text: root.gpuView.key === "temp" ? gauge.t.value + " %" : Math.round(SysData.gpuT) + " °C"
+                               font.family: "JetBrains Mono"; font.pixelSize: 12; color: root.gpuView.key === "temp" ? gauge.t.col : gauge.tcol }
+                        // une pastille par mesure : où on en est dans le cycle
+                        Row {
+                            anchors.horizontalCenter: parent.horizontalCenter; topPadding: 10
+                            spacing: 6
+                            Repeater {
+                                model: root.gpuViews.length
+                                delegate: Rectangle {
+                                    required property int index
+                                    width: index === root.gpuViewIdx ? 14 : 5; height: 5; radius: 2.5
+                                    color: index === root.gpuViewIdx ? gauge.col : ColorUtils.applyAlpha(Appearance.colors.fg, 0.2)
+                                    Behavior on width { NumberAnimation { duration: Appearance.dur(200) } }
+                                }
+                            }
+                        }
                     }
                 }
                 StatStrip {
-                    accent: gauge.col; hi: 0
+                    accent: gauge.col; hi: root.gpuView.hi
                     cells: [["TEMPÉRATURE", Math.round(SysData.gpuT) + " °C"],
                             ["PIC", Math.round(Math.max(root.peakGpuT, SysData.gpuT)) + " °C"],
                             ["CONSO", Math.round(root.g.power || 0) + " W"],

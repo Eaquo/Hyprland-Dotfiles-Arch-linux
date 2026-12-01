@@ -99,7 +99,7 @@ hl.window_rule({
 
 -- Discord
 hl.window_rule({
-	match     = { class = "^(discord)$" },
+	match     = { class = "^(dev.vencord.Vesktop)$" },
 			   workspace = "8 silent",
 })
 

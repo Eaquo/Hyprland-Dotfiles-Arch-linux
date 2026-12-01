@@ -40,7 +40,7 @@ PanelWindow {
         { key: "files",  icon: "󰉋", label: "Files"  },
         { key: "wall",   icon: "󰸉", label: "Wall"   },
         { key: "eq",     icon: "󰓃", label: "Eq"     },
-        { key: "discord",icon: "󰙯", label: "Discord"}
+        //{ key: "discord",icon: "󰙯", label: "Discord"}
     ]
     readonly property var tabs: {
         const keys = Config.get("dashboard.tabs", allTabs.map(t => t.key))

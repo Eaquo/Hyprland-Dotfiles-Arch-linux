@@ -25,11 +25,11 @@ hl.bind("PAUSE", hl.dsp.exec_cmd("wl-freeze -a"))
 
 -- ── Apps ──────────────────────────────────────────────────────────────────────
 -- Terminal
-hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(term))
+hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd("warp-terminal"))
 
 -- Pypr toggles
 hl.bind(mainMod .. " + SHIFT + Return", hl.dsp.exec_cmd("pypr toggle term"))
-hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd("pypr toggle clock"))
+hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd("solidcraft"))
 -- Panneau Spotify de Quick-Bar (bord droit). La fenêtre Spotify (scratchpad pypr
 -- « spot ») s'ouvre depuis le bouton 󰏌 du panneau.
 -- → déplacé dans Quick-Bar/hypr/quickbar.lua (Réglages › Raccourcis de Quick-Bar)

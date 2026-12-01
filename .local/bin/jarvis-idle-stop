@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# jarvis-idle-stop — arrêt du serveur JARVIS (~2 Go) après 10 min sans utilisation.
+#   jarvis-idle-stop arm   (re)programme la vérification dans 10 min — appelé par jarvis-panel à chaque ouverture
+#   jarvis-idle-stop       la vérification : panneau encore affiché → on attend 10 min de plus ; sinon arrêt
+# Minuterie systemd éphémère (systemd-run) : rien ne tourne en continu, et plus rien une fois le serveur arrêté.
+set -u
+DELAI=10min
+UNIT=jarvis-idle-stop
+
+arm() {
+  systemctl --user stop "$UNIT.timer" 2>/dev/null
+  systemd-run --user --quiet --collect --unit="$UNIT" --on-active="$DELAI" -- "$(readlink -f "$0")"
+}
+
+if [ "${1:-}" = arm ]; then arm; exit 0; fi
+
+visible=$(hyprctl clients -j 2>/dev/null | python3 -I -c '
+import json, sys
+print(any(c.get("title") == "JARVIS-PANEL" and c["workspace"]["id"] > 0 for c in json.load(sys.stdin)))')
+if [ "$visible" = True ]; then
+  arm
+else
+  systemctl --user stop jarvis.service
+fi

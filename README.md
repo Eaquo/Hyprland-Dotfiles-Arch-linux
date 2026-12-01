@@ -20,6 +20,7 @@ Tout se re-teinte avec **wallust** à chaque changement de fond d'écran.
 - [Raccourcis clavier](#raccourcis-clavier)
 - [La barre](#la-barre)
 - [Écran de session](#écran-de-session--ctrlaltp)
+- [Écran de démarrage Plymouth](#écran-de-démarrage--plymouth)
 - [Vue d'ensemble des espaces](#vue-densemble-des-espaces--supera)
 - [Fonds d'écran et shaders](#fonds-décran-et-shaders--superw--altw)
 - [Dashboard, Spotify, Réglages](#dashboard-spotify-réglages)
@@ -57,7 +58,8 @@ palette wallust, et toutes les animations suivent une seule vitesse réglable.
 ## Raccourcis clavier
 
 Générés dans `Quick-Bar/hypr/quickbar.lua` (chargé par `hyprland.lua`), modifiables dans
-**Réglages › Avancé › Raccourcis** (avec détection des conflits Hyprland).
+**Réglages › Avancé › Raccourcis** (avec détection des conflits Hyprland). Les autres sont écrits
+dans `~/.config/hypr/configs lua/Keybinds.lua` et `Keybinds_app.lua`.
 
 | Raccourci | Action |
 |---|---|
@@ -72,6 +74,9 @@ Générés dans `Quick-Bar/hypr/quickbar.lua` (chargé par `hyprland.lua`), modi
 | `SUPER` `T` | Pause tactile en jeu (libère le curseur pour l'écran tactile, retour auto au jeu) |
 | `SUPER` `F2` | Mode focus |
 | `ALT` `F9` | Capture vidéo |
+| `SUPER` `ALT` `E` | Emojis (menu Quick-Bar, copie dans le presse-papiers) |
+| `SUPER` `ALT` `V` | Historique du presse-papiers (cliphist) |
+| `SUPER` `SHIFT` `Z` | Recherche web |
 
 Tout se pilote aussi en ligne de commande : `qs -p ~/.config/quickshell/Quick-Bar/shell.qml ipc call <cible> <fonction>`
 (`overview toggle`, `session open`, `settings open theme`, `touch page grid`, `wallpicker random`…).
@@ -141,6 +146,38 @@ soulignement élastique. Pendant le compte à rebours, l'heure laisse place à u
 
 Fichiers : `panels/SessionPanel.qml` (logique commune) + `SessionMatrix.qml`, `SessionCyber.qml`,
 `SessionJarvis.qml`, `SessionMinimal.qml`.
+
+---
+
+## Écran de démarrage · Plymouth
+
+<p align="center"><img src="image/plymouth-cachyos.gif" alt="« ❯ cachyos » se tape comme dans un terminal, puis « CachyOS » apparaît avec un reflet" width="560"></p>
+
+Thème Plymouth **hypr-cachy-chase**, adapté de
+[plymouth-nixos-chase](https://github.com/DanielTallon/nix-packages#plymouth-nixos-chase) : au-dessus du texte,
+la goutte Hyprland, autour de laquelle une lumière tourne avec sa traînée, et une brève rafale de parasites
+une fois par tour. Dessous, `❯ cachyos` se tape avec un curseur, la ligne s'efface, puis « CachyOS »
+apparaît avec un reflet. L'aperçu ne montre que le texte : la goutte s'ajoute à l'installation (voir plus bas).
+
+Tout est calculé à l'installation (128 images, 1,2 Mo) : rien ne se calcule pendant le démarrage. Les réglages
+sont en tête de `~/.local/share/plymouth-hypr-cachy-chase/build.sh` :
+
+| Réglage | Défaut | Effet |
+|---|---|---|
+| `TOUR` | `4.5` | durée d'un tour de lumière, en secondes |
+| `TRAIL` | `120` | longueur de la traînée, en degrés |
+| `DIM` | `0.3` | luminosité des parties éteintes |
+| `HEIGHT` | `380` | hauteur de la goutte en pixels (le texte suit) |
+| `GLITCH` | `1` | `0` pour enlever les parasites |
+
+```bash
+~/.local/share/plymouth-hypr-cachy-chase/build.sh --install   # reconstruit et installe (sudo)
+sudo plymouth-set-default-theme -R cachyos                    # revenir au thème d'origine
+```
+
+> Le logo Hyprland n'est pas dans ce dépôt : il est sous licence propriétaire
+> ([politique de marque](https://hypr.land/trademark-usage/)). `build.sh` le télécharge depuis le dépôt
+> officiel de Hyprland au moment de l'installation, pour un usage personnel.
 
 ---
 
@@ -307,9 +344,10 @@ Les logiciels Windows qui ne sont pas des jeux (Fusion 360…) s'excluent dans *
 
 ## Wallust · thèmes dynamiques
 
-Wallust extrait une palette du fond d'écran et la pousse partout : Quick-Bar, Hyprland, kitty,
-rofi, swaync, GTK (thème basé sur [phocus/gtk](https://github.com/phocus/gtk)), Spotify
-(spicetify), Discord, Zen, starship, cava.
+Wallust (version 4) extrait une palette du fond d'écran et la pousse partout : Quick-Bar, Hyprland,
+kitty, le terminal Warp, GTK (thème basé sur [phocus/gtk](https://github.com/phocus/gtk)), Spotify
+(spicetify), Discord, Zen, starship, cava. Steam suit la palette **matugen** (thème Material de
+Millennium). Le sélecteur de palette est dans **Réglages › Couleurs**.
 
 <div align="center">
   <img src="image/Wallust_gtk.png" alt="Thunar avec wallust" width="80%">
@@ -334,23 +372,25 @@ récupérées automatiquement (Steam, jeux manuels, SteamGridDB), options par je
 <details>
 <summary><b>Scripts de lancement par jeu (gamescope, MangoHud, FSR…)</b></summary>
 
-Les scripts sont dans `~/.config/hypr/scripts/GameScripts/` (`add-script.sh` pour en créer un,
-`new-game` comme modèle). Exemple :
+Les scripts sont dans `~/.config/hypr/scripts/GameScripts/` : `new-game` est l'assistant qui en
+crée un (cases à cocher), `add-script.sh` les rend appelables depuis Steam (liens dans
+`/usr/local/bin`), et `lib/game-core.sh` fait le travail commun (mode jeu Hyprland, curseur bloqué
+sur l'écran du jeu, retour à la normale à la fermeture). Exemple :
 
 ```bash
+GAME_PERF="True"          # gouverneur CPU performance
+GAME_VRR="False"
 GAMESCOPE_OPTIONS="False"
-GAME_PERF="True"
-GAME_VRR="True"
-MANGOHUD_OPTION="True"
-OPTION_AFTER="-useallavailablecores"
-
-MONITOR="DP-1"
-RESOLUTION="3440x1440"
+MANGOHUD_OPTION="True"    # FPS dans la page Game du panneau tactile
+WAYLAND_NATIVE="True"     # Proton en Wayland natif
+XENEON_GAP="True"         # le curseur ne peut pas fuir sur l'écran du dessous
 REFRESH_RATE="165"
-FSR="True"
+export PROTON_USE_NTSYNC=1
 ```
 
-Dans Steam, options de lancement : `The_Finals %command%`.
+Dans Steam, options de lancement : `NomDuScript %command%`. Pour un jeu hors Steam,
+`steam-add jeu.exe --name "Nom" --script NomDuScript` l'ajoute à Steam avec Proton, ses images
+de bibliothèque et ce script.
 
 </details>
 
@@ -363,16 +403,17 @@ Dans Steam, options de lancement : `The_Finals %command%`.
 ├── hypr          Hyprland en Lua (configs lua/, scripts/, GameScripts/, wallust/)
 ├── quickshell    Quick-Bar · game-launcher · overview · hyprquickpaper
 ├── wallust       palette dynamique + templates (kitty, discord, zen, starship…)
-├── kitty · fish · starship.toml · nvim · zed
-├── rofi (+ rofi-game-launcher, rofi-games, rofi-spotify)
-├── swaync · cava · mpv · fastfetch · btop · yazi · ranger
-├── pypr · spicetify · MangoHud · vader5
-├── gtk-3.0 · gtk-4.0 · qt5ct · qt6ct · Kvantum · nwg-look · nwg-displays
+├── kitty · fish · starship.toml · nvim
+├── cava · mpv · fastfetch · btop · yazi · ranger · swappy
+├── pypr · spicetify · MangoHud · matugen · vader5 (manette Flydigi)
+├── swaync · wlogout (facultatifs, Quick-Bar les remplace)
+├── gtk-3.0 · gtk-4.0 · qt5ct · qt6ct · Kvantum · nwg-look · Thunar
 └── …
 ```
 
-Aussi : `home_dotfiles/` (`.zshrc`, `.bashrc`), `.themes/gtk`, `Pictures/wallpapers`, profil `.zen`,
-thème SDDM `simple-sddm-2/`.
+Aussi : `home_dotfiles/` (`.zshrc`, `.bashrc`), `.themes/gtk`, `.local/bin` (scripts maison :
+`thunar-zip`, `steam-add`…), `Pictures/wallpapers`, profil `.zen`, thème SDDM `simple-sddm-2/`,
+écran de démarrage `plymouth/`, service OpenRGB `systemd-user/`.
 
 **Tenir la sauvegarde à jour** : `./sync.sh` montre ce qui a changé dans `~/.config`,
 `./sync.sh --go` recopie (sans secrets, caches, journaux ni `.bak`) et vérifie qu'aucun secret ne
@@ -396,13 +437,14 @@ Le script est interactif : chaque grande étape demande confirmation.
 |---|---|---|
 | 1 | Vérifications | Arch, non-root, sudo, réseau |
 | 2 | **yay** | installé s'il manque |
-| 3 | Paquets officiels | `pkglist-pacman.txt` |
-| 4 | Paquets AUR | `pkglist-aur.txt` (quickshell, wallust, pyprland, spicetify…) |
-| 5 | Dotfiles | `~` et `~/.config`, question à part pour les fonds (`Pictures`) |
+| 3 | Paquets officiels | `pkglist-pacman.txt` (Hyprland, Quickshell, outils de Quick-Bar…) |
+| 4 | Paquets AUR | `pkglist-aur.txt` (pyprland, gslapper, wvkbd…), puis **wallust 4** compilé (`cargo`) |
+| 5 | Dotfiles | `~`, `~/.config`, `~/.local/bin`, liens des scripts de jeux ; question à part pour les fonds (`Pictures`) |
 | 6 | Shell | fish ou zsh |
-| 7 | Plugins **hyprpm** | hy3 |
+| 7 | Plugin **hy3** | compilé pour ta version de Hyprland (`rebuild-hy3.sh`) |
 | 8 | Thème **SDDM** | `simple-sddm-2` + session Hyprland |
-| 9 | Services | NetworkManager, bluetooth, SDDM, puis redémarrage |
+| 9 | Écran de démarrage | thème Plymouth `hypr-cachy-chase` (construit puis installé) |
+| 10 | Services | NetworkManager, bluetooth, SDDM, OpenRGB (service utilisateur), puis redémarrage |
 
 Fichiers existants : `[o]` tout écraser (l'ancien est gardé en `<nom>_backup`), `[g]` garder
 l'existant, `[d]` demander à chaque fois. Un paquet qui échoue n'arrête pas le script : il est
@@ -411,19 +453,28 @@ noté dans `~/hypr-install.log`.
 Dans Quick-Bar, **Réglages › Système › Dépendances** liste ce qui manque (logiciels, polices,
 modules Python) et donne la commande d'installation.
 
-### Plugins Hyprland
+### Plugin hy3
 
-Seul **hy3** est encore utilisé (la vue d'ensemble est maintenant dans Quick-Bar). À lancer dans
-une session Hyprland :
+Seul **hy3** est utilisé (la vue d'ensemble est dans Quick-Bar). Il est compilé à la main pour la
+version de Hyprland installée, car hyprpm prend parfois une version incompatible, et chargé au
+login par `Startup_Apps.lua`. **Après chaque mise à jour de Hyprland** :
 
 ```bash
-hyprpm update && hyprpm enable hy3 && hyprpm reload
+~/.config/hypr/scripts/rebuild-hy3.sh
 ```
 
 > Ne lance jamais `sudo hyprpm` : le cache passe à root et les plugins sautent à chaque mise à
-> jour (réparer : `sudo chown -R $USER:$USER /var/cache/hyprpm/$USER`). Si hy3 a été compilé pour
-> une autre version de Hyprland, recompile-le avec `~/.config/hypr/scripts/rebuild-hy3.sh`, puis
-> `hyprpm disable hy3` et reconnecte-toi.
+> jour (réparer : `sudo chown -R $USER:$USER /var/cache/hyprpm/$USER`).
+
+### Adapter à ta machine
+
+Ces dotfiles viennent d'un PC à deux écrans : un ultrawide 3440×1440 (`DP-1`) et un Corsair Xeneon
+Edge tactile 2560×720 (`DP-2`) en dessous. Sur une autre machine :
+
+- écrans : `~/.config/hypr/configs lua/Monitors.lua` (et `XeneonEdge.lua` si tu n'as pas d'écran tactile) ;
+- les chemins `/home/florian` des configs sont remplacés par ton dossier pendant l'installation ;
+- Quick-Bar détecte l'écran tactile par son nom (**Réglages › Général**) ; sans écran tactile, le
+  panneau ne s'affiche pas.
 
 ### Après un clone : secrets à recréer
 
@@ -442,6 +493,7 @@ chmod 600 ~/.config/quickshell/Quick-Bar/.discord_token ~/.config/quickshell/Qui
 
 - [JaKooLit](https://github.com/JaKooLit), qui m'a fait découvrir et aimer Hyprland
 - [Hyprland](https://github.com/hyprwm/Hyprland) et [Quickshell](https://quickshell.org)
+- [DanielTallon/nix-packages](https://github.com/DanielTallon/nix-packages) (plymouth-nixos-chase) et [Muddyblack](https://github.com/Muddyblack/NixOS), la base de l'écran de démarrage
 - [yayuuu/hyprland-scroll-overview](https://github.com/yayuuu/hyprland-scroll-overview), l'inspiration de la vue d'ensemble
 - Les shaders d'origine sur Shadertoy (*Inside the Matrix* et les autres, crédités dans chaque `.frag`)
 - [r/unixporn](https://reddit.com/r/unixporn)

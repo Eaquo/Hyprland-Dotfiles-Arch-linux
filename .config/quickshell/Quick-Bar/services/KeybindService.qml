@@ -45,11 +45,13 @@ QtObject {
         "restore-last":     { mods: "SUPER",       key: "mouse:275", label: "Ramener la dernière réduite", group: "Fenêtres",      target: "minimize", fn: "restoreLast" },
         "restore-all":      { mods: "SUPER",       key: "mouse_up", label: "Ramener toutes les réduites", group: "Fenêtres",       target: "minimize", fn: "restoreAll" },
         "notifications":    { mods: "SUPER + SHIFT", key: "N",    label: "Centre de notifications",      group: "Panneaux",       target: "notifications", fn: "toggle" },
+        "notif-dnd":        { mods: "SUPER + ALT",   key: "N",    label: "Couper / rétablir les notifications", group: "Panneaux", target: "notifications", fn: "dnd" },
         "bluetooth":        { mods: "CTRL",        key: "B",      label: "Bluetooth",                    group: "Menus",          target: "menu", fn: "run bluetooth" },
         "quickedit":        { mods: "SUPER + SHIFT", key: "E",    label: "Éditer une config",            group: "Menus",          target: "menu", fn: "run quickedit" },
         "lock":             { mods: "SUPER",       key: "L",      label: "Verrouiller",                  group: "Panneaux",       target: "lock", fn: "lock" },
         "lock-alt":         { mods: "CTRL + ALT",  key: "L",      label: "Verrouiller",                  group: "Panneaux",       target: "lock", fn: "lock" },
         "session":          { mods: "CTRL + ALT",  key: "P",      label: "Session (verrouiller, éteindre…)", group: "Panneaux",   target: "session" },
+        "audio-center":     { mods: "SUPER + CTRL", key: "E",     label: "Centre audio (EQ, sorties, écouteurs)", group: "Panneaux", target: "audio", fn: "center" },
         "wallpicker":       { mods: "SUPER",       key: "W",      label: "Fond d'écran : carrousel",     group: "Fond d'écran",   target: "wallpicker" },
         "wallcinema":       { mods: "ALT",         key: "W",      label: "Fond d'écran : Cinéma",        group: "Fond d'écran",   target: "wallcinema" },
         "wallpaper-random": { mods: "CTRL + ALT",  key: "W",      label: "Fond d'écran au hasard",       group: "Fond d'écran",   target: "wallpicker", fn: "random" },
@@ -267,14 +269,12 @@ QtObject {
     function _writeFiles() {
         var lua = _genLua()
         var conf = _genConf()
-        var le  = lua.replace(/\\/g, "\\\\").replace(/'/g, "'\\''")
-        var ce  = conf.replace(/\\/g, "\\\\").replace(/'/g, "'\\''")
-        
-        // Write both files so the user has them regardless of what they switch to
+        // Écrits seulement s'ils ont changé : Hyprland recharge toute sa config dès qu'un fichier lu change, ce qui
+        // annulait le mode jeu en pleine partie à chaque démarrage de Quick-Bar. Contenu passé en argument (pas d'échappement).
         _writeProc.command = ["bash", "-c",
-            "mkdir -p '" + root._configDir + "' && " +
-            "printf '%s' '" + le + "' > '" + root._luaPath + "' && " +
-            "printf '%s' '" + ce + "' > '" + root._confPath + "'"]
+            "mkdir -p \"$1\"; w() { printf '%s' \"$2\" | cmp -s - \"$1\" || printf '%s' \"$2\" > \"$1\"; }; " +
+            "w \"$2\" \"$3\"; w \"$4\" \"$5\"",
+            "_", root._configDir, root._luaPath, lua, root._confPath, conf]
             
         _writeProc.running = false
         _writeProc.running = true
@@ -386,14 +386,15 @@ QtObject {
             _includeProc.command = ["bash", "-c", [
                 "LUA=\"$HOME/.config/hypr/hyprland.lua\"",
                 "[ -f \"$LUA\" ] || exit 0",
-                "sed -i '/^-- Brain_ShellKeybinds$/d; /Brain_Shell\\/Brain_ShellKeybinds.lua/d' \"$LUA\"",
+                // sed seulement si la vieille ligne existe : un sed -i réécrit le fichier → Hyprland recharge sa config
+                "grep -q 'Brain_ShellKeybinds' \"$LUA\" && sed -i '/^-- Brain_ShellKeybinds$/d; /Brain_Shell\\/Brain_ShellKeybinds.lua/d' \"$LUA\"",
                 "grep -qF 'Quick-Bar/hypr/quickbar.lua' \"$LUA\" || printf '\\n-- Quick-Bar : raccourcis (Réglages › Raccourcis)\\ndofile(\"" + lp + "\")\\n' >> \"$LUA\""
             ].join("\n")]
         } else {
             _includeProc.command = ["bash", "-c", [
                 "CONF=\"$HOME/.config/hypr/hyprland.conf\"",
                 "[ -f \"$CONF\" ] || exit 0",
-                "sed -i '/^# Brain_ShellKeybinds$/d; /Brain_ShellKeybinds.conf/d' \"$CONF\"",
+                "grep -q 'Brain_ShellKeybinds' \"$CONF\" && sed -i '/^# Brain_ShellKeybinds$/d; /Brain_ShellKeybinds.conf/d' \"$CONF\"",
                 "grep -qF 'Quick-Bar/hypr/quickbar.conf' \"$CONF\" || printf '\\n# Quick-Bar : raccourcis\\nsource = " + cp + "\\n' >> \"$CONF\""
             ].join("\n")]
         }

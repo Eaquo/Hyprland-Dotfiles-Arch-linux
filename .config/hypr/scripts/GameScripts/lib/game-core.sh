@@ -5,48 +5,85 @@
 #  Usage dans un script de jeu :
 #     #!/bin/bash
 #     GAME_PERF="True"
-#     FSR="False"
 #     ...
 #     source "$(dirname "$(readlink -f "$0")")/lib/game-core.sh"
 #     run_game "$@"
 #
 #  Les variables définies AVANT le source ont la priorité (voir : "${X:=...}").
+#  Réglages par jeu (défaut entre crochets) :
+#     GAME_PERF [True]   profil CPU performance (game-performance)
+#     GAME_VRR [False]   VRR permanent pendant le jeu
+#     ANIMATION [True]   mode jeu visuel : anims, flou, ombres, marges, transparence coupés
+#     WAYLAND_NATIVE [True]  Proton en Wayland natif ; "False" = XWayland (MTGA)
+#     X11 [False]        forcer X11 côté GTK/Qt (exclusif avec WAYLAND_NATIVE)
+#     XENEON_GAP [True]  Xeneon décollé de l écran principal pendant le jeu (le curseur ne peut pas y fuir) ;
+#                        "False" = curseur libre vers le tactile (MTGA, jeux à la souris)
+#     GAMESCOPE_OPTIONS [False]  lancer dans gamescope (+ GAMESCOPE_GRAB, GAMESCOPE_FULLSCREEN, GAME_WIDTH/HEIGHT)
+#     MANGOHUD_OPTION [True] · FSR [False] (gamescope) · HDR [False] · SPLIT_LOCK [False] · CPU_CCD [False] · UE4SS [False]
 # =============================================================================
 
 # ----- État interne (pour le cleanup) ----------------------------------------
 _SPLIT_LOCK_TOUCHED="False"
 _VRR_TOUCHED="False"
 GAME_WINDOW_CLASS=""
+_RELOAD_WATCH_PID=""
 
-# ----- Game mode Hyprland : coupe anims, wallpaper et barre ------------------
+# ----- Mode jeu Hyprland (tout est rétabli par le reload de fin de jeu) ------
+# enable_hyprland_gamemode [reapply] — « reapply » = après un rechargement de config en pleine partie (pas de
+# recentrage du curseur, qui sauterait en pleine visée)
 enable_hyprland_gamemode() {
+  # 1. Protection du jeu — toujours, quel que soit ANIMATION
+  # on_focus_under_fullscreen = 0 : une fenêtre qui demande le focus (notif Steam, Discord…) ne sort plus le jeu
+  # du plein écran. Pas d allow_tearing : avec Wine en Wayland natif sur la RX 7800 XT l image se figeait (The Finals).
+  hyprctl eval 'hl.config({ misc = { focus_on_activate = false, layers_hog_keyboard_focus = false, on_focus_under_fullscreen = 0 } })'
+  # Focus et écran actif ne suivent plus la souris : un curseur égaré ne coupe plus le jeu — sauf sous gamescope,
+  # qui gère son focus lui-même (sinon plus de clavier dans MTGA).
+  [ "$GAMESCOPE_OPTIONS" = "True" ] || \
+    hyprctl eval 'hl.config({ input = { follow_mouse = 2 }, misc = { mouse_move_focuses_monitor = false } })'
+  # Xeneon décollé (440,1440 → 440,1640) : plus de bord commun, le curseur ne peut plus y fuir (le jeu ne recevait
+  # plus la souris). Le tactile marche toujours.
+  # Le curseur est recentré sur l écran principal : s il était sur le Xeneon, il y resterait coincé (idée de game-solo).
+  if [ "${XENEON_GAP:-True}" = "True" ]; then
+    hyprctl eval 'hl.monitor({ output = "desc:Cyrix Corporation XENEON EDGE 190025435656", mode = "2560x720@60", position = "440x1640", scale = 1, bitdepth = 8, cm = "srgb", vrr = 0 })'
+    [ "${1:-}" = reapply ] || hyprctl eval 'hl.dispatch(hl.dsp.cursor.move({ x = 1720, y = 720 }))'
+  fi
+
+  # 2. Mode jeu visuel (ANIMATION="True") : moins de travail pour le compositeur, fenêtres opaques
   [ "$ANIMATION" = "True" ] || return 0
   hyprctl eval 'hl.config({
     general    = { no_focus_fallback = true, gaps_in = 0, gaps_out = 0, border_size = 1 },
-    misc       = { focus_on_activate = false, layers_hog_keyboard_focus = false },
     animations = { enabled = false },
     decoration = { rounding = 0, shadow = { enabled = false }, blur = { enabled = false } },
   })'
   hyprctl eval 'hl.window_rule({ match = { class = ".*" }, opacity = "1 override 1 override 1 override" })'
-  # Coupe le wallpaper (awww) et la barre (quickshell) pendant le jeu
-  awww kill 2>/dev/null
- # pkill -x quickshell 2>/dev/null
+  # le fond animé de Quick-Bar se coupe tout seul en jeu (core/GameMode.qml)
 }
 
-# hyprctl reload remet toute la config Lua : options, VRR, règles ajoutées par eval.
+# Pendant la partie, tout rechargement de la config Hyprland (fichier lu modifié : couleurs wallust d un nouveau fond,
+# raccourcis Quick-Bar…) annule le mode jeu → réappliqué aussitôt. Écoute les événements de Hyprland (pas de sondage).
+_watch_reload() {
+  socat -u "UNIX-CONNECT:$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock" - 2>/dev/null |
+    while IFS= read -r ev; do
+      case "$ev" in configreloaded*)
+        sleep 0.3; enable_hyprland_gamemode reapply
+        [ "$GAME_VRR" = "True" ] && hyprctl eval 'hl.config({ misc = { vrr = 1 } })' ;;
+      esac
+    done
+}
+_stop_watch_reload() {
+  [ -n "$_RELOAD_WATCH_PID" ] || return 0
+  pkill -P "$_RELOAD_WATCH_PID" 2>/dev/null; kill "$_RELOAD_WATCH_PID" 2>/dev/null
+  _RELOAD_WATCH_PID=""
+}
+
+# hyprctl reload remet toute la config Lua : options, Xeneon, VRR, règles ajoutées par eval.
 disable_hyprland_gamemode() {
+  _stop_watch_reload   # sinon notre propre reload de fin de jeu réappliquerait le mode jeu
   hyprctl reload
-  [ "$ANIMATION" = "True" ] || return 0
-  # Relance le wallpaper
-  if ! pgrep -x awww >/dev/null; then
-    awww-daemon &
-    sleep 1
-    awww img "$WALLPAPER_IMG"
-  fi
-  # Relance la barre quickshell (setsid -f : survit à la sortie du script)
+  # Quick-Bar tombée pendant le jeu : relancée (setsid -f : survit à la sortie du script)
   if ! pgrep -x quickshell >/dev/null; then
     sleep 1.5
-    setsid -f /home/florian/.config/quickshell/Quick-Bar/scripts/launch.sh >/dev/null 2>&1
+    setsid -f "$QUICKSHELL_CMD" >/dev/null 2>&1
   fi
 }
 
@@ -82,9 +119,8 @@ run_game() {
   : "${FSR:=False}"
   : "${HDR:=False}"
   : "${X11:=False}"
-  : "${WAYLAND_NATIVE:=True}"    # Proton Wayland natif par défaut (comme avant 10/2026 : la souris capturée
-                                 # — visée, caméra — marche ; sous XWayland elle restait figée). "False" = XWayland
-                                 # (MTGA, qui se figeait en Wayland). Exclusif avec X11.
+  : "${WAYLAND_NATIVE:=True}"    # Proton Wayland natif : visée / souris capturée OK (sous XWayland : figée, ou clavier
+                                 # qui part en vrille — The Finals 21/11/2026). "False" = XWayland (MTGA). Exclusif avec X11.
   : "${SPLIT_LOCK:=False}"
   : "${CPU_CCD:=False}"
   : "${UE4SS:=False}"
@@ -97,8 +133,7 @@ run_game() {
   : "${RES_HEIGHT:=1440}"
   : "${FSR_SHARPNESS:=3}"
 
-  # Wallpaper / barre
-  : "${WALLPAPER_IMG:=$HOME/.config/rofi/.current_wallpaper}"
+  # Barre (relancée si elle tombe pendant le jeu)
   : "${QUICKSHELL_CMD:=/home/florian/.config/quickshell/Quick-Bar/scripts/launch.sh}"
 
   # CPU : 1 seul CCD pour éviter la latence inter-CCD.
@@ -149,7 +184,7 @@ run_game() {
   elif [ "$WAYLAND_NATIVE" = "True" ]; then
     export PROTON_ENABLE_WAYLAND=1
   else
-    unset PROTON_ENABLE_WAYLAND   # WAYLAND_NATIVE="False" explicite : XWayland
+    export PROTON_ENABLE_WAYLAND=0   # XWayland, explicite
   fi
 
   # Décommente au besoin (opt-in) :
@@ -158,7 +193,6 @@ run_game() {
   # export mesa_glthread=true
 
   # ------------------------- CONSTRUCTION COMMANDE --------------------------
-  # PROTON_ENABLE_WAYLAND n'est plus forcé ici : seulement avec WAYLAND_NATIVE="True" (voir plus haut)
   local -a LAUNCH=(env SDL_VIDEO_DRIVER=wayland)
 
   if [ "$CPU_CCD" = "True" ]; then
@@ -195,6 +229,8 @@ run_game() {
   fi
 
   enable_hyprland_gamemode
+  _watch_reload &
+  _RELOAD_WATCH_PID=$!
   notify-send -e -u normal " Launching the game $SCRIPT_NAME"
 
   # ------------------------- LANCEMENT --------------------------------------

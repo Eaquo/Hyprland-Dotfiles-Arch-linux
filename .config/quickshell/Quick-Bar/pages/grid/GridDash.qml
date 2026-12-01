@@ -1073,7 +1073,7 @@ Item {
             property int armed: -1
             readonly property var acts: [
                 { ic: "󰌾", label: "Verrou",  cmd: "loginctl lock-session", col: Appearance.colors.color6 },
-                { ic: "󰍃", label: "Quitter", cmd: "hyprctl dispatch exit",   col: Appearance.colors.color13 },
+                { ic: "󰍃", label: "Quitter", cmd: Quickshell.shellDir + "/scripts/system/logout.sh", col: Appearance.colors.color13 },
                 { ic: "󰜉", label: "Reboot",  cmd: "systemctl reboot",        col: "#fab387" },
                 { ic: "󰐥", label: "Arrêt",   cmd: "systemctl poweroff",      col: "#f38ba8" }
             ]

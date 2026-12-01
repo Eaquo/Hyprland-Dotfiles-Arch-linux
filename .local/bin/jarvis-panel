@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Ouvre ou ferme le panneau JARVIS, et amene le pointeur dessus a l'ouverture.
+#
+# Sans ce deplacement, le pointeur reste ou il etait et le premier mouvement de
+# souris rend le focus a la fenetre du dessous, ce qui masque aussitot JARVIS
+# (unfocus = "hide" dans la conf pypr).
+#
+# Il faut aussi que cursor:warp_back_after_non_mouse_input soit a false dans
+# Settings.lua: a true, Hyprland ramenait le pointeur a sa position d'origine
+# des le premier geste de souris, annulant ce deplacement.
+#
+# Le profil du casque n'est pas gere ici: jarvis-mic-watch s'en charge en
+# ecoutant les evenements Hyprland.
+set -u
+BIN="$(dirname "$(readlink -f "$0")")"
+PATH="$BIN:$PATH"
+export PATH
+
+etat_panneau() {
+  hyprctl clients -j 2>/dev/null | python3 -c '
+import json, sys
+for c in json.load(sys.stdin):
+    if c.get("title") == "JARVIS-PANEL":
+        print("visible" if c["workspace"]["id"] > 0 else "masque")
+        sys.exit(0)
+print("absent")
+'
+}
+
+centre_pointeur() {
+  hyprctl clients -j 2>/dev/null | python3 -c '
+import json, subprocess, sys
+for c in json.load(sys.stdin):
+    if c.get("title") == "JARVIS-PANEL" and c["workspace"]["id"] > 0:
+        x, y = c["at"]; w, h = c["size"]
+        # Un peu sous le centre: l orbe occupe le milieu et le champ de saisie
+        # est juste dessous, donc le pointeur tombe la ou l on clique.
+        cx, cy = x + w // 2, y + int(h * 0.55)
+        subprocess.run(["hyprctl", "dispatch",
+                        f"hl.dsp.cursor.move({{ x = {cx}, y = {cy} }})"],
+                       capture_output=True)
+        sys.exit(0)
+'
+}
+
+avant=$(etat_panneau)
+
+# Serveur JARVIS (~2 Go : Whisper + Kokoro) démarré à la demande, plus au boot : au premier appui, on le lance et on
+# attend qu'il réponde sur 127.0.0.1:8788 avant d'ouvrir le panneau (qutebrowser afficherait sinon une erreur)
+if ! systemctl --user is-active --quiet jarvis.service; then
+  notify-send -a JARVIS -i audio-input-microphone "JARVIS" "Démarrage du serveur…"
+  systemctl --user start jarvis.service
+  for _ in $(seq 1 60); do
+    curl -s -o /dev/null --max-time 1 http://127.0.0.1:8788/ && break
+    sleep 0.5
+  done
+fi
+
+pypr toggle jarvis
+[ "$avant" = "visible" ] && exit 0   # on vient de le masquer: rien a faire
+
+# ouverture : arrêt automatique du serveur 10 min après la dernière utilisation (jarvis-idle-stop)
+jarvis-idle-stop arm
+
+# Attendre la fenetre: au premier lancement, pypr doit demarrer qutebrowser.
+for _ in $(seq 1 40); do
+  if [ "$(etat_panneau)" = "visible" ]; then
+    sleep 0.3          # laisser la fenetre prendre sa position finale
+    centre_pointeur
+    exit 0
+  fi
+  sleep 0.5
+done

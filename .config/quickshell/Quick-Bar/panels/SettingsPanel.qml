@@ -49,7 +49,7 @@ PanelWindow {
         { key: "anim", group: "Apparence", ic: "󰑓", name: "Animations", kw: "durée vitesse ouverture rapide instantané aucune animation onglets transition goutte bulle iris rebond carte tourbillon rideau zoom montée glissement fondu", src: "anim" },
         { key: "bar", group: "Barre", ic: "󰍜", name: "Modules", kw: "barre modules ordre gauche centre droite masquer options géométrie hauteur séparateurs horloge format", src: "bar" },
         { key: "barint", group: "Barre", ic: "󰔛", name: "Rafraîchissement", kw: "intervalles mises à jour réseau bluetooth stats volume santé secondes cpu", src: "refresh" },
-        { key: "dash", group: "Panneaux", ic: "󰕮", name: "Dashboard", kw: "taille onglets accueil", src: "dashboard" },
+        { key: "dash", group: "Panneaux", ic: "󰕮", name: "Dashboard", kw: "taille onglets accueil réglages rapides tuiles quick settings", src: "dashboard" },
         { key: "touch", group: "Panneaux", ic: "󰦧", name: "Panneau tactile", kw: "zoom onglets pause jeu xeneon", src: "touch" },
         { key: "devices", group: "Panneaux", ic: "󰁹", name: "Périphériques", kw: "périphériques devices batterie photo image souris manette casque notification connexion boutique", src: "devices" },
         { key: "apps", group: "Panneaux", ic: "󰀻", name: "Apps", kw: "applications lanceurs deck tuiles sections raccourcis apps", src: "apps" },

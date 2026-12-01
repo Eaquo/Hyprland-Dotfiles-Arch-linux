@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""steam-add — ajoute (ou met à jour) un jeu non-Steam dans Steam, prêt à jouer.
+
+  steam-add EXE [--name NOM] [--script GAMESCRIPT] [--proton OUTIL] [--appid ID_BOUTIQUE] [--dry-run]
+
+- raccourci dans shortcuts.vdf : exe, dossier, nom, icône, options « <GameScript> %command% » ;
+  un raccourci qui existe déjà (même exe ou même nom) est mis à jour, pas dupliqué
+- version de Proton imposée (config.vdf › CompatToolMapping), proton-cachyos-slr par défaut
+- images de la bibliothèque prises sur la boutique Steam (jaquette, bannière, logo s'il existe, en-tête, icône)
+  → userdata/<id>/config/grid/
+Steam doit être fermé (il réécrit ces fichiers en quittant) : le script propose de le fermer.
+
+  steam-add --test   vérifie le calcul du numéro de raccourci sur les raccourcis existants
+"""
+import argparse, glob, json, os, subprocess, sys, time, urllib.parse, urllib.request, zlib
+import vdf
+
+STEAM = os.path.expanduser("~/.local/share/Steam")
+CDN = "https://shared.akamai.steamstatic.com/store_item_assets/"
+ICON_CDN = "https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/{}/{}.jpg"
+
+
+def shortcut_id(exe, name):
+    """Numéro qu'attribue Steam à un raccourci (sert aussi aux noms d'images et au préfixe Proton)."""
+    return zlib.crc32((exe + name).encode()) | 0x80000000
+
+
+def get(url, **params):
+    if params:
+        url += "?" + urllib.parse.urlencode(params)
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "steam-add"}), timeout=20) as r:
+        return r.read()
+
+
+def store_assets(name, appid=None):
+    """(id boutique, {fichier grid: url}) — rien si le jeu n'est pas trouvé sur la boutique."""
+    if not appid:
+        items = json.loads(get("https://store.steampowered.com/api/storesearch/", term=name, l="french", cc="FR"))["items"]
+        exact = [i for i in items if i["name"].lower() == name.lower()]
+        if not (exact or items):
+            return None, {}
+        appid = (exact or items)[0]["id"]
+    q = {"ids": [{"appid": int(appid)}], "context": {"language": "french", "country_code": "FR"},
+         "data_request": {"include_assets": True}}
+    item = json.loads(get("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/",
+                          input_json=json.dumps(q)))["response"]["store_items"][0]
+    a = item.get("assets", {})
+    url = lambda f: CDN + a["asset_url_format"].replace("${FILENAME}", f)
+    want = {"p": "library_capsule_2x", "_hero": "library_hero_2x", "_logo": "library_logo_2x", "": "header"}
+    out = {}
+    for suffix, key in want.items():
+        f = a.get(key) or a.get(key.removesuffix("_2x"))
+        if f:
+            out[suffix + os.path.splitext(f)[1]] = url(f)
+    if a.get("community_icon"):
+        out["icon.jpg"] = ICON_CDN.format(appid, a["community_icon"])
+    return appid, out
+
+
+def steam_closed():
+    if subprocess.run(["pgrep", "-x", "steam"], capture_output=True).returncode:
+        return True
+    if input("Steam tourne : le fermer maintenant ? [O/n] ").strip().lower() in ("", "o", "oui", "y"):
+        subprocess.run(["steam", "-shutdown"], capture_output=True)
+        for _ in range(30):
+            time.sleep(1)
+            if subprocess.run(["pgrep", "-x", "steam"], capture_output=True).returncode:
+                return True
+    return False
+
+
+def test():
+    n = 0
+    for f in glob.glob(STEAM + "/userdata/*/config/shortcuts.vdf"):
+        for s in vdf.binary_load(open(f, "rb"))["shortcuts"].values():
+            got, want = shortcut_id(s["Exe"], s["AppName"]), s["appid"] & 0xFFFFFFFF
+            print(("ok " if got == want else "≠  ") + s["AppName"], want, got)
+            n += got == want
+    assert n, "aucun raccourci existant ne correspond au calcul"
+    print(f"{n} raccourci(s) confirment le calcul")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("exe", nargs="?")
+    ap.add_argument("--name", help="nom dans Steam (défaut : nom du dossier du jeu)")
+    ap.add_argument("--script", help="GameScript à lancer : options « <script> %%command%% »")
+    ap.add_argument("--proton", default="proton-cachyos-slr")
+    ap.add_argument("--appid", help="id du jeu sur la boutique Steam, si la recherche par nom se trompe")
+    ap.add_argument("--dry-run", action="store_true", help="montre ce qui serait fait, n'écrit rien")
+    ap.add_argument("--test", action="store_true")
+    a = ap.parse_args()
+    if a.test:
+        return test()
+    if not a.exe:
+        ap.error("EXE manquant")
+    exe = os.path.realpath(a.exe)
+    if not os.path.isfile(exe):
+        sys.exit(f"exe introuvable : {exe}")
+    name = a.name or os.path.basename(os.path.dirname(exe))
+    qexe, qdir = f'"{exe}"', f'"{os.path.dirname(exe)}/"'
+
+    users = [u for u in glob.glob(STEAM + "/userdata/*/config") if "/userdata/0/" not in u]   # 0 = pas un compte
+    if len(users) != 1:
+        sys.exit(f"{len(users)} comptes Steam trouvés, attendu 1")
+    cfg = users[0]
+    sc_path = cfg + "/shortcuts.vdf"
+    data = vdf.binary_load(open(sc_path, "rb")) if os.path.exists(sc_path) else {"shortcuts": {}}
+    sc = data["shortcuts"]
+
+    # raccourci existant (même exe ou même nom) → mis à jour en gardant son numéro ; sinon nouveau
+    same = lambda s: s.get("Exe", "").strip('"') == exe or s.get("AppName", "").lower() == name.lower()
+    key = next((k for k, s in sc.items() if same(s)), None)
+    sid = (sc[key]["appid"] & 0xFFFFFFFF) if key is not None else shortcut_id(qexe, name)
+    grid = cfg + "/grid"
+
+    store_id, assets = store_assets(name, a.appid)
+    print(f"{'mise à jour' if key is not None else 'ajout'} : {name}  (raccourci {sid}, boutique {store_id or '—'})")
+    print(f"  exe     {exe}\n  proton  {a.proton}\n  options {(a.script + ' %command%') if a.script else '—'}")
+    print("  images  " + (", ".join(f"{sid}{f}" for f in assets) or "aucune (jeu absent de la boutique)"))
+    if a.dry_run:
+        return
+    if not steam_closed():
+        sys.exit("Steam doit être fermé : rien n'a été modifié")
+
+    os.makedirs(grid, exist_ok=True)
+    icon = ""
+    for f, url in assets.items():
+        try:
+            open(f"{grid}/{sid}{f}", "wb").write(get(url))
+            if f == "icon.jpg":
+                icon = f"{grid}/{sid}{f}"
+        except Exception as e:
+            print(f"  image {f} non téléchargée : {e}")
+
+    entry = sc[key] if key is not None else {}
+    entry.update({"appid": sid - (1 << 32), "AppName": name, "Exe": qexe, "StartDir": qdir,
+                  "icon": icon or entry.get("icon", ""), "LaunchOptions": (a.script + " %command%") if a.script else entry.get("LaunchOptions", "")})
+    for k in ("ShortcutPath", "FlatpakAppID", "sortas", "DevkitGameID"):
+        entry.setdefault(k, "")
+    for k in ("IsHidden", "OpenVR", "Devkit", "DevkitOverrideAppID", "LastPlayTime"):
+        entry.setdefault(k, 0)
+    entry.setdefault("AllowDesktopConfig", 1); entry.setdefault("AllowOverlay", 1); entry.setdefault("tags", {})
+    if key is None:
+        sc[str(len(sc))] = entry
+    os.replace(sc_path, sc_path + ".bak")                       # sauvegarde de l'ancien fichier
+    vdf.binary_dump(data, open(sc_path, "wb"))
+
+    conf_path = STEAM + "/config/config.vdf"
+    conf = vdf.load(open(conf_path), mapper=vdf.VDFDict, escaped=False)   # tel quel : pas de \\n réécrits
+    steam = conf["InstallConfigStore"]["Software"]["Valve"]["Steam"]
+    if "CompatToolMapping" not in steam:
+        steam["CompatToolMapping"] = vdf.VDFDict()
+    m = steam["CompatToolMapping"]
+    if str(sid) in m:
+        del m[str(sid)]
+    m[str(sid)] = {"name": a.proton, "config": "", "priority": "250"}
+    os.replace(conf_path, conf_path + ".bak")
+    vdf.dump(conf, open(conf_path, "w"), pretty=True, escaped=False)
+
+    print(f"fait — relance Steam. Préfixe Proton (créé au 1er lancement) : steamapps/compatdata/{sid}")
+    print(f"protontricks : protontricks {sid} …   ·   protontricks-launch --appid {sid} fichier.exe")
+
+
+if __name__ == "__main__":
+    main()

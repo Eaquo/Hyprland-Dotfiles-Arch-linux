@@ -40,7 +40,7 @@ ColumnLayout {
         stdout: StdioCollector {
             onStreamFinished: {
                 const l = text.split("\n").filter(x => x.trim() !== "")
-                try { page.presets = JSON.parse(l[0]).presets.filter(p => p !== "quickbar_eq"); page.preset = JSON.parse(l[1]).preset } catch (e) {}
+                try { page.preset = JSON.parse(l[1]).preset; page.presets = Headphones.filter(JSON.parse(l[0]).presets.filter(p => p !== "quickbar_eq"), page.preset) } catch (e) {}
             }
         }
     }
@@ -85,7 +85,23 @@ ColumnLayout {
             }
         }
         SetRow {
-            title: "Preset en jeu"; desc: "Mode jeu : auto = Bose-FPS sur le Bose, KZ-FPS sinon"
+            title: "Écouteurs"; desc: "Presets affichés et preset du mode jeu (" + Headphones.iem + "-FPS) ; le changement charge " + Headphones.iem + "-HIFI"
+            wide: true
+            Flow {
+                width: parent ? parent.width : 600
+                spacing: 6
+                Repeater {
+                    model: Headphones.models
+                    delegate: SetButton {
+                        required property var modelData
+                        label: modelData[1]; active: Headphones.iem === modelData[0]
+                        onTap: { Headphones.select(modelData[0]); page.preset = modelData[0] + "-HIFI" }
+                    }
+                }
+            }
+        }
+        SetRow {
+            title: "Preset en jeu"; desc: "Mode jeu : auto = Bose-FPS sur le Bose, " + Headphones.iem + "-FPS sinon"
             SetButton { label: "󰊴  Mode jeu"; onTap: Popups.settingsPage = "game" }
         }
         SetRow {

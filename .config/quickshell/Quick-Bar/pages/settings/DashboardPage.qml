@@ -48,4 +48,42 @@ ColumnLayout {
             }
         }
     }
+
+    SetCard {
+        title: "Réglages rapides"
+        resetKeys: ["quicksettings.tiles", "quicksettings.columns", "quicksettings.size", "quicksettings.style"]
+        Text {
+            text: "Tuiles du Dashboard et de l'accueil du panneau tactile : flèches pour l'ordre, interrupteur pour afficher ou masquer."
+            font.family: Appearance.font.family; font.pixelSize: Appearance.font.small - 3; color: Appearance.colors.dim
+        }
+        SetOrderList {
+            Layout.fillWidth: true
+            items: QuickTiles.orderItems()
+            onEdited: (l) => QuickTiles.save(l)
+        }
+        SetRow {
+            title: "Colonnes"; desc: "maximum : réduit tout seul là où la place manque (popup du Dashboard) · Auto : 3 sur le panneau tactile, 2 dans le Dashboard"
+            SetSeg {
+                options: [["0", "Auto"], ["2", "2"], ["3", "3"], ["4", "4"]]
+                current: String(QuickTiles.columns)
+                onPicked: (v) => Config.set("quicksettings.columns", v === "0" ? null : Number(v))
+            }
+        }
+        SetRow {
+            title: "Taille des tuiles"
+            SetSeg {
+                options: [["compact", "Compacte"], ["normal", "Normale"], ["large", "Grande"]]
+                current: QuickTiles.size
+                onPicked: (v) => Config.set("quicksettings.size", v === "normal" ? null : v)
+            }
+        }
+        SetRow {
+            title: "Contenu des tuiles"; desc: "détail = réseau Wi-Fi, appareil Bluetooth, variante du mode Coding…"
+            SetSeg {
+                options: [["full", "Icône, nom, détail"], ["name", "Icône et nom"], ["icon", "Icône seule"]]
+                current: QuickTiles.style
+                onPicked: (v) => Config.set("quicksettings.style", v === "full" ? null : v)
+            }
+        }
+    }
 }

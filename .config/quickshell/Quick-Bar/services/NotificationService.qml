@@ -10,6 +10,8 @@ import qs.core
 //             aussitôt affichées) ; seul un « effacer » de l'utilisateur la retire
 //   toasts  : notifications affichées en ce moment (panels/NotifToasts.qml)
 //   [notifications] timeout (s, 6) · max (toasts visibles, 4) · « Ne pas déranger » = ShellState.dnd
+//   [notifications] ephemeral = ["Spotify"] : bulle affichée mais rien dans l'historique (changements de morceau,
+//             pubs) — appli de ce nom, ou titre qui le contient (« Spotify – Publicité » envoyée par Chromium)
 NotificationServer {
     id: root
 
@@ -34,9 +36,25 @@ NotificationServer {
     property bool _ready: false
     property Timer _startupTimer: Timer { interval: 500; running: true; onTriggered: root._ready = true }
 
+    readonly property var ephemeral: Config.get("notifications.ephemeral", ["Spotify"])
+    function isEphemeral(n) {
+        return (ephemeral || []).some(a => (n.appName || "").toLowerCase() === String(a).toLowerCase()
+                                           || (n.summary || "").toLowerCase().indexOf(String(a).toLowerCase()) >= 0)
+    }
+
     onNotification: function(n) {
         n.tracked = true
         if (root.list.some(e => e.live === n)) return
+        // éphémère : seulement la bulle (et la précédente du même genre remplacée, pas empilée)
+        if (root.isEphemeral(n)) {
+            n.closed.connect(function() { root.toasts = root.toasts.filter(x => x !== n) })
+            if (ShellState.dnd && n.urgency !== NotificationUrgency.Critical) return
+            if (GameMode.active && Config.get("game.mute_music_notifications", true) !== false) return
+            if (!root._ready) return
+            root.toasts = [n, ...root.toasts.filter(x => !root.isEphemeral(x))].slice(0, root.maxToasts)
+            root.notificationAdded(n)
+            return
+        }
         const t = Object.assign({}, root.times); t[n.id] = Date.now(); root.times = t
         const e = root._entry(n)
         root.list = [e, ...root.list.filter(x => x.id !== n.id)]
