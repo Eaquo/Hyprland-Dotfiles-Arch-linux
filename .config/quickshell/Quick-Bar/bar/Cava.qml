@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
 import qs.core
+import qs.services
 
 Item {
     id: root
@@ -24,30 +25,17 @@ Item {
     implicitWidth:  barsWidth + (showArt ? artSize + innerGap : 0)
     implicitHeight: Appearance.bar.height - 12
 
-    property var levels: new Array(barCount).fill(0)
-
-    SplitParser {
-        id: cavaParser
-        splitMarker: "\n"
-        onRead: (line) => {
-            var t = line.trim()
-            if (t.length === 0) return
-            var arr = []
-            for (var i = 0; i < t.length; i++) {
-                var n = t.charCodeAt(i) - 48
-                if (n >= 0 && n <= 7) arr.push(n)
-            }
-            if (arr.length > 0) root.levels = arr
+    // Niveaux 0..7 tirés du cava partagé (services/CavaService.qml, 32 barres 0..100) : un seul processus cava
+    // pour toute l'interface (avant, la barre lançait le sien en plus).
+    readonly property var levels: {
+        const b = CavaService.bars, out = [], n = barCount
+        for (let i = 0; i < n; i++) {
+            const lo = Math.floor(i * b.length / n), hi = Math.max(lo + 1, Math.floor((i + 1) * b.length / n))
+            let m = 0
+            for (let k = lo; k < hi; k++) m = Math.max(m, b[k] || 0)
+            out.push(Math.round(m / 100 * 7))
         }
-    }
-
-    Process {
-        running: true
-        command: [
-            "bash", "-c",
-            "printf '[general]\\nbars = 14\\nsleep_timer = 0\\n\\n[output]\\nmethod = raw\\nraw_target = /dev/stdout\\ndata_format = ascii\\nascii_max_range = 7\\n\\n[input]\\nmethod = pulse\\nsource = auto\\n' > /tmp/qs-cava.conf && exec /usr/bin/cava -p /tmp/qs-cava.conf"
-        ]
-        stdout: cavaParser
+        return out
     }
 
     // Poller média permanent → alimente Appearance.media* (jaquette).

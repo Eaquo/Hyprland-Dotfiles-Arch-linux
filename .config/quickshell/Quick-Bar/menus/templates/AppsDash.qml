@@ -35,6 +35,27 @@ Item {
     property int gameIdx: 0
     readonly property var game: games[gameIdx] || null
     property real swap: 1
+    // couleur du jeu affiché (la plus vive de sa bannière, scripts/game/game_art.sh) : bordure et halo du bloc
+    property color gameCol: game && game.colors && game.colors.length ? game.colors[0] : glow
+
+    // nom d'icône → fichier en couleurs d'origine (dash.py --icons), mis en cache (icônes des espaces de travail)
+    property var iconFiles: ({})
+    property var _iconWant: []
+    function iconFile(name) {
+        if (!name) return ""
+        if (name.startsWith("/")) return "file://" + name
+        if (!(name in iconFiles)) { Qt.callLater(d.wantIcon, name); return "" }   // différé : pas de modification pendant une liaison
+        return iconFiles[name] ? "file://" + iconFiles[name] : ""
+    }
+    function wantIcon(name) { if (!(name in iconFiles) && _iconWant.indexOf(name) < 0) { _iconWant = _iconWant.concat([name]); iconT.restart() } }
+    Timer {
+        id: iconT; interval: 30
+        onTriggered: { iconProc.command = ["python3", "-I", Quickshell.shellDir + "/scripts/apps/dash.py", "--icons"].concat(d._iconWant); d._iconWant = []; iconProc.running = true }
+    }
+    Process {
+        id: iconProc
+        stdout: StdioCollector { onStreamFinished: { try { d.iconFiles = Object.assign({}, d.iconFiles, JSON.parse(text)) } catch (e) {} } }
+    }
     onGameIdxChanged: gameSwap.restart()
     NumberAnimation { id: gameSwap; target: d; property: "swap"; from: 0; to: 1; duration: Appearance.dur(420); easing.type: Easing.OutCubic }
     property int fileOff: 0                       // fichiers récents : défilement à la molette
@@ -75,6 +96,21 @@ Item {
     }
 
     // ═════ Tableau ═════
+    // halo léger autour de chaque cadre, à sa couleur (derrière la grille, à sa position), qui respire doucement
+    QtObject { id: glowPulse; property real p: 0 }
+    SequentialAnimation {
+        running: Appearance.animationsEnabled; loops: Animation.Infinite
+        NumberAnimation { target: glowPulse; property: "p"; from: 0; to: 1; duration: 2600; easing.type: Easing.InOutSine }
+        NumberAnimation { target: glowPulse; property: "p"; from: 1; to: 0; duration: 2600; easing.type: Easing.InOutSine }
+    }
+    RectangularShadow {
+        x: gameBlk.x; y: gameBlk.y; width: gameBlk.width; height: gameBlk.height
+        radius: gameBlk.radius
+        blur: 36; spread: 2
+        color: ColorUtils.applyAlpha(d.gameCol, 0.55)
+        opacity: grid.opacity * gameBlk.opacity * (0.75 + 0.25 * glowPulse.p)
+        visible: d.game !== null
+    }
     GridLayout {
         id: grid
         anchors.fill: parent
@@ -92,6 +128,8 @@ Item {
 
         // ── Derniers jeux (molette : les 5 derniers) ──
         Block {
+            id: gameBlk
+            tint: d.gameCol
             cs: 3; rs: 2
             MouseArea {      // molette seulement (un WheelHandler ne recevait rien ici) ; clics et survol passent
                 anchors.fill: parent; acceptedButtons: Qt.NoButton; z: 50
@@ -133,7 +171,7 @@ Item {
                     Rectangle {
                         required property int index
                         width: index === d.gameIdx ? 18 : 7; height: 7; radius: 3.5
-                        color: index === d.gameIdx ? d.glow : ColorUtils.applyAlpha(Appearance.colors.fg, 0.35)
+                        color: index === d.gameIdx ? d.gameCol : ColorUtils.applyAlpha(Appearance.colors.fg, 0.35)
                         Behavior on width { NumberAnimation { duration: Appearance.dur(200); easing.type: Easing.OutCubic } }
                         TapHandler { onTapped: d.gameIdx = index }
                     }
@@ -161,12 +199,12 @@ Item {
                 Rectangle {
                     visible: d.game !== null
                     implicitWidth: playTxt.implicitWidth + 36; implicitHeight: 44; radius: 22
-                    color: d.glow
+                    color: d.gameCol
                     Text { id: playTxt; anchors.centerIn: parent; text: "󰐊  Jouer"; font.family: Appearance.font.family; font.pixelSize: 15; font.weight: Font.Bold
-                           color: Appearance.textOn(d.glow) }
+                           color: Appearance.textOn(d.gameCol) }
                     // halo qui pulse
                     Rectangle { anchors.centerIn: parent; width: parent.width + pulse.p * 26; height: parent.height + pulse.p * 26; radius: height / 2
-                                color: "transparent"; border.width: 2; border.color: ColorUtils.applyAlpha(d.glow, 0.5 * (1 - pulse.p)) }
+                                color: "transparent"; border.width: 2; border.color: ColorUtils.applyAlpha(d.gameCol, 0.5 * (1 - pulse.p)) }
                     QtObject { id: pulse; property real p: 0 }
                     NumberAnimation { target: pulse; property: "p"; from: 0; to: 1; duration: 2200; loops: Animation.Infinite; running: Appearance.animationsEnabled }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -379,7 +417,9 @@ Item {
                                 Image {
                                     required property var modelData
                                     width: 20; height: 20; sourceSize: Qt.size(40, 40); asynchronous: true
-                                    source: Quickshell.iconPath(DesktopEntries.heuristicLookup(modelData.lastIpcObject?.class || "")?.icon || "", "application-x-executable")
+                                    readonly property string ic: DesktopEntries.heuristicLookup(modelData.lastIpcObject?.class || "")?.icon || modelData.lastIpcObject?.class || ""
+                                    // fichier réel en priorité (le thème recoloré renvoie parfois l'icône générique « ! »)
+                                    source: d.iconFile(ic) || Quickshell.iconPath(ic, "application-x-executable")
                                 }
                             }
                         }
@@ -606,6 +646,14 @@ Item {
         color: ColorUtils.applyAlpha(Appearance.colors.fg, 0.035)
         border.width: 1; border.color: ColorUtils.applyAlpha(Appearance.colors.fg, 0.08)
         clip: true
+        // teinte du cadre (couleur de son contenu) : bordure colorée par-dessus, halo dessiné par d (Repeater des halos)
+        property color tint: "transparent"       // seul le bloc jeu en a une
+        Behavior on tint { ColorAnimation { duration: Appearance.dur(450) } }
+        Rectangle {
+            z: 10; anchors.fill: parent; radius: parent.radius; color: "transparent"
+            visible: blk.tint.a > 0
+            border.width: 2; border.color: ColorUtils.applyAlpha(blk.tint, 0.9)
+        }
         readonly property real t: d.blockT(blk)
         opacity: Math.min(1, t * 1.6)
         transform: Scale { origin.x: blk.width / 2; origin.y: blk.height / 2

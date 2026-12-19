@@ -96,14 +96,14 @@ def recent_games(n=5):
     def art(grid):
         try:
             out = subprocess.run([f"{HERE}/../game/game_art.sh", str(grid)], capture_output=True, text=True, timeout=20).stdout.split("\n")
-            return [x.strip() for x in (out + ["", ""])[:2]]
+            return [x.strip() for x in (out + ["", "", ""])[:3]]       # bannière, logo, couleurs vives
         except Exception:
-            return ["", ""]
+            return ["", "", ""]
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=5) as ex:
         arts = list(ex.map(art, [c[2] for c in top]))
     return [{"name": name, "id": grid, "launch": url, "last": ago(ts), "playtime": playtime(m) if m else "",
-             "hero": a[0], "logo": a[1]} for (ts, name, grid, url, m), a in zip(top, arts)]
+             "hero": a[0], "logo": a[1], "colors": [c for c in a[2].split(",") if c.startswith("#")]} for (ts, name, grid, url, m), a in zip(top, arts)]
 
 
 def _libraries():
@@ -146,6 +146,24 @@ def recent_files():
         return []
 
 
+def icon_path(name):
+    """Nom d'icône → fichier (thème hicolor, flatpak, pixmaps), en couleurs d'origine (pas le thème recoloré)."""
+    if not name or name.startswith("/"):
+        return name if name and os.path.exists(name) else ""
+    roots = [f"{HOME}/.local/share/icons", f"{HOME}/.local/share/flatpak/exports/share/icons",
+             "/var/lib/flatpak/exports/share/icons", "/usr/share/icons"]
+    for size in ("256x256", "128x128", "scalable", "512x512", "96x96", "64x64", "48x48"):
+        for r in roots:
+            for ext in ("png", "svg"):
+                p = f"{r}/hicolor/{size}/apps/{name}.{ext}"
+                if os.path.exists(p):
+                    return p
+    for ext in ("png", "svg", "xpm"):
+        if os.path.exists(f"/usr/share/pixmaps/{name}.{ext}"):
+            return f"/usr/share/pixmaps/{name}.{ext}"
+    return ""
+
+
 def test():
     now = 1_800_000_000
     assert ago(now - 120, now) == "il y a 2 min"
@@ -164,12 +182,15 @@ def test():
     r = parse_xbel(xbel, now=1_766_052_000, exists=lambda p: "gone" not in p)
     assert [f["name"] for f in r] == ["a b.pdf", "c.blend"], r
     assert r[0]["mime"] == "application/pdf" and r[0]["path"] == "/home/x/a b.pdf"
+    assert icon_path("") == "" and icon_path("/nonexistent/x.png") == ""
     print("ok")
 
 
 if __name__ == "__main__":
     if "--test" in sys.argv:
         test()
+    elif sys.argv[1:2] == ["--icons"]:
+        print(json.dumps({n: icon_path(n) for n in sys.argv[2:]}))
     else:
         g = recent_games()
         print(json.dumps({"games": g, "game": g[0] if g else None, "files": recent_files()}, ensure_ascii=False))
