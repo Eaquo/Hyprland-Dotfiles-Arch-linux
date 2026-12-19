@@ -110,9 +110,15 @@ launcher_style = "hive"
 
 [menu]
 style       = "quickbar"
-pinned = ["steam", "zen", "dev.vencord.Vesktop", "kitty", "spotify", "windsurf", "io.tangencylabs.solidcraft", "dev.warp.Warp", "org.neovim.nvim", "org.kde.kate"]
+pinned = ["steam", "zen", "dev.vencord.Vesktop", "kitty", "spotify", "windsurf", "io.tangencylabs.solidcraft", "dev.warp.Warp", "org.neovim.nvim", "org.kde.kate", "link:btop"]
 apps_layout = "tableau"
 
+[[menu.links]]
+name = "btop"
+cmd = "btop"
+term = true
+hold = false
+icon = "btop"
 [lock]
 auto_minutes = 10
 

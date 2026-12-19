@@ -88,10 +88,12 @@ PanelWindow {
         if (ic.startsWith("file:") || ic.startsWith("image:")) return ic
         return Quickshell.iconPath(ic, true)
     }
+    function focusSearch() { field.forceActiveFocus() }
     function choose(i) {
         if (!selectable(i)) return
         const it = items[i]
         if (it.entry) it.entry.execute()           // Apps : lancement direct
+        else if (it.run) Quickshell.execDetached(it.run)   // Apps : lien (commande épinglée)
         finish(0, it.id || it.t)
     }
 

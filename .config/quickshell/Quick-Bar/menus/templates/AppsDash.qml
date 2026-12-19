@@ -216,7 +216,11 @@ Item {
         // ── Épinglés (←→ au clavier · Ctrl+P / clic droit : épingler · Ctrl+←→ : déplacer) ──
         Block {
             cs: 3
-            Label { text: "Épinglés" + (d.pinPages > 1 ? "  ·  " + (d.pinPage + 1) + " / " + d.pinPages : "") }
+            Label { text: "Épinglés" + (d.pinPages > 1 ? "  ·  " + (d.pinPage + 1) + " / " + d.pinPages : "") + "   ·   clic droit : lien" }
+            MouseArea {      // clic droit sur une zone vide des épinglés : nouveau lien (commande)
+                anchors.fill: parent; acceptedButtons: Qt.RightButton; z: -1
+                onClicked: d.openLink(null)
+            }
             MouseArea {      // molette seulement (un WheelHandler ne recevait rien ici) ; clics et survol passent
                 anchors.fill: parent; acceptedButtons: Qt.NoButton; z: 50
                 onWheel: (e) => { const n = d.wheelSteps("pins", e); if (!n || d.pinPages < 2) return
@@ -245,7 +249,10 @@ Item {
                                     Behavior on color { ColorAnimation { duration: Appearance.dur(140) } } }
                         Column {
                             anchors.centerIn: parent; spacing: 6
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; visible: !pin.modelData.icon; height: 44; verticalAlignment: Text.AlignVCenter
+                                   text: pin.modelData.glyph || "󰆍"; font.family: Appearance.font.family; font.pixelSize: 34; color: d.glow }
                             Image { anchors.horizontalCenter: parent.horizontalCenter; width: 44; height: 44; sourceSize: Qt.size(96, 96)
+                                    visible: !!pin.modelData.icon
                                     source: d.menu.iconSrc(pin.modelData.icon); asynchronous: true
                                     scale: pin.on ? 1.14 : 1; Behavior on scale { NumberAnimation { duration: Appearance.dur(200); easing.type: Easing.OutBack } } }
                             Text { anchors.horizontalCenter: parent.horizontalCenter; width: pinGrid.cw - 10; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
@@ -255,7 +262,7 @@ Item {
                                     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 3 } }
                         HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered && !d.searching) d.tpl.hover(pin.gi) }
                         TapHandler { onTapped: d.menu.choose(pin.gi) }
-                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: d.tpl.togglePin(pin.modelData) }
+                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: d.openLink(pin.modelData) }
                     }
                 }
             }
@@ -630,7 +637,168 @@ Item {
         }
     }
 
+    // ═════ Boîte « lien » : clic droit dans les épinglés ═════
+    // nouveau lien (zone vide) · modifier / supprimer (lien) · désépingler ou créer un lien (appli)
+    property bool linkOpen: false
+    property string linkMode: "new"           // new · edit · app
+    property var linkItem: null
+    property string linkOld: ""
+    property var allIcons: []
+    Process {
+        id: iconList
+        command: ["python3", "-I", Quickshell.shellDir + "/scripts/apps/dash.py", "--list-icons"]
+        stdout: StdioCollector { onStreamFinished: { try { d.allIcons = JSON.parse(text) } catch (e) {} } }
+    }
+    function openLink(it) {
+        linkItem = it
+        linkMode = !it ? "new" : it.link ? "edit" : "app"
+        const l = it && it.link ? it.link : { name: "", cmd: "", term: true, hold: false, icon: "" }
+        linkOld = it && it.link ? l.name : ""
+        lName.text = l.name; lCmd.text = l.cmd; lTerm.on = l.term !== false; lHold.on = !!l.hold; lIcon.text = l.icon || ""
+        if (!allIcons.length) iconList.running = true
+        linkOpen = true
+        if (linkMode !== "app") Qt.callLater(() => lName.forceActiveFocus())
+    }
+    function closeLink() { linkOpen = false; menu.focusSearch() }
+    // boîte d'une appli (sans champ) : taper dans la recherche la referme
+    Connections { target: d.menu; function onQueryChanged() { if (d.linkOpen && d.linkMode === "app") d.linkOpen = false } }
+    // logo suggéré : l'icône qui porte le nom de la commande (btop → btop), prise si aucun logo n'est choisi
+    readonly property string iconGuess: { const w = lCmd.text.trim().split(/\s+/)[0].split("/").pop().toLowerCase(); return w && allIcons.indexOf(w) >= 0 ? w : "" }
+    readonly property string iconPick: lIcon.text.trim() !== "" && allIcons.indexOf(lIcon.text.trim()) < 0 && !lIcon.text.trim().startsWith("/") ? iconGuess
+                                       : lIcon.text.trim() || iconGuess
+    readonly property var linkDraft: ({ name: lName.text.trim(), cmd: lCmd.text.trim(), term: lTerm.on, hold: lHold.on, icon: iconPick })
+    readonly property bool linkValid: linkDraft.name !== "" && linkDraft.cmd !== ""
+    readonly property var iconHits: {
+        const q = lIcon.text.trim().toLowerCase()
+        const base = q === "" ? allIcons : allIcons.filter(n => n.toLowerCase().indexOf(q) >= 0)
+        // suggestion : le premier mot de la commande (btop → icône btop) en tête
+        const w = iconGuess
+        return (w ? [w] : []).concat(base.filter(n => n !== w)).slice(0, 40)
+    }
+
+    Rectangle {
+        anchors.fill: parent; z: 200
+        visible: opacity > 0.01; opacity: d.linkOpen ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Appearance.dur(160) } }
+        color: ColorUtils.applyAlpha(Appearance.colors.bg, 0.7); radius: 20
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: d.closeLink(); onWheel: (w) => w.accepted = true }
+
+        Rectangle {
+            id: lbox
+            width: 760; height: d.linkMode === "app" ? 210 : 560
+            anchors.centerIn: parent
+            radius: 20; color: Appearance.colors.bg
+            border.width: 1.5; border.color: ColorUtils.applyAlpha(d.glow, 0.6)
+            scale: d.linkOpen ? 1 : 0.94; Behavior on scale { NumberAnimation { duration: Appearance.dur(200); easing.type: Easing.OutCubic } }
+            MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }       // les clics dans la boîte ne la ferment pas
+
+            ColumnLayout {
+                anchors.fill: parent; anchors.margins: 24; spacing: 14
+                Text {
+                    text: d.linkMode === "edit" ? "Modifier le lien" : d.linkMode === "app" ? (d.linkItem ? d.linkItem.t : "") : "Nouveau lien"
+                    font.family: Appearance.font.family; font.pixelSize: 20; font.weight: Font.Bold; color: Appearance.colors.fg
+                }
+                // ── appli épinglée : désépingler, ou créer un lien
+                Text { visible: d.linkMode === "app"; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                       text: "Appli épinglée. Un lien lance une commande de ton choix, dans le terminal ou non."
+                       font.family: Appearance.font.family; font.pixelSize: 13; color: Appearance.colors.dim }
+                Row {
+                    visible: d.linkMode === "app"; spacing: 10
+                    Chip { glyph: "󰐄"; label: "Désépingler"; onTap: { d.tpl.togglePin(d.linkItem); d.closeLink() } }
+                    Chip { glyph: "󰐕"; label: "Nouveau lien"; strong: true; onTap: d.openLink(null) }
+                    Chip { glyph: "󰅖"; label: "Fermer"; onTap: d.closeLink() }
+                }
+                // ── formulaire
+                GridLayout {
+                    visible: d.linkMode !== "app"
+                    Layout.fillWidth: true; columns: 2; columnSpacing: 14; rowSpacing: 10
+                    Text { text: "Nom"; font.family: Appearance.font.family; font.pixelSize: 13; color: Appearance.colors.dim }
+                    Field { id: lName; Layout.fillWidth: true; placeholder: "btop"; next: lCmd }
+                    Text { text: "Commande"; font.family: Appearance.font.family; font.pixelSize: 13; color: Appearance.colors.dim }
+                    Field { id: lCmd; Layout.fillWidth: true; placeholder: "btop  ·  ~/scripts/sauvegarde.sh  ·  nmtui"; mono: true; next: lIcon }
+                    Item { width: 1; height: 1 }
+                    Row {
+                        spacing: 10
+                        Chip { id: lTerm; property bool on: true; glyph: on ? "󰄲" : "󰄱"; label: "Dans le terminal (" + Config.terminal + ")"; onTap: on = !on }
+                        Chip { id: lHold; property bool on: false; visible: lTerm.on; glyph: on ? "󰄲" : "󰄱"; label: "Garder ouvert à la fin"; onTap: on = !on }
+                    }
+                    Text { text: "Logo"; font.family: Appearance.font.family; font.pixelSize: 13; color: Appearance.colors.dim }
+                    RowLayout {
+                        spacing: 10
+                        Rectangle {
+                            implicitWidth: 40; implicitHeight: 40; radius: 10; color: ColorUtils.applyAlpha(Appearance.colors.fg, 0.06)
+                            Image { anchors.centerIn: parent; width: 30; height: 30; sourceSize: Qt.size(64, 64); visible: d.iconPick !== ""
+                                    source: d.iconPick !== "" ? d.menu.iconSrc(d.iconPick) : "" }
+                            Text { anchors.centerIn: parent; visible: d.iconPick === ""; text: "󰆍"; font.family: Appearance.font.family; font.pixelSize: 22; color: d.glow }
+                        }
+                        Field { id: lIcon; Layout.fillWidth: true; placeholder: "chercher un logo (nom, ou chemin d'une image)"; next: lName }
+                    }
+                }
+                // chercheur de logo : aperçus cliquables
+                Flickable {
+                    visible: d.linkMode !== "app"
+                    Layout.fillWidth: true; Layout.fillHeight: true
+                    clip: true; contentHeight: iconFlow.implicitHeight; boundsBehavior: Flickable.StopAtBounds
+                    Flow {
+                        id: iconFlow; width: parent.width; spacing: 6
+                        Repeater {
+                            model: d.linkMode !== "app" && d.linkOpen ? d.iconHits : []
+                            Rectangle {
+                                required property string modelData
+                                width: 64; height: 64; radius: 12
+                                color: d.iconPick === modelData ? ColorUtils.applyAlpha(d.glow, 0.22) : icHov.hovered ? ColorUtils.applyAlpha(Appearance.colors.fg, 0.08) : "transparent"
+                                border.width: d.iconPick === modelData ? 1.5 : 0; border.color: d.glow
+                                Image { anchors.centerIn: parent; anchors.verticalCenterOffset: -6; width: 34; height: 34; sourceSize: Qt.size(68, 68)
+                                        source: d.menu.iconSrc(parent.modelData); asynchronous: true }
+                                Text { anchors { bottom: parent.bottom; bottomMargin: 3; horizontalCenter: parent.horizontalCenter }
+                                       width: parent.width - 6; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+                                       text: parent.modelData; font.family: Appearance.font.family; font.pixelSize: 9; color: Appearance.colors.dim }
+                                HoverHandler { id: icHov; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: lIcon.text = parent.modelData }
+                            }
+                        }
+                    }
+                }
+                RowLayout {
+                    visible: d.linkMode !== "app"
+                    Layout.fillWidth: true; spacing: 10
+                    Chip { visible: d.linkMode === "edit"; glyph: "󰆴"; label: "Supprimer"; onTap: { d.tpl.deleteLink(d.linkOld); d.closeLink() } }
+                    Item { Layout.fillWidth: true }
+                    Chip { glyph: "󰐊"; label: "Tester"; enabled: d.linkValid; opacity: enabled ? 1 : 0.4
+                           onTap: Quickshell.execDetached(d.tpl.linkRun(d.linkDraft)) }
+                    Chip { glyph: "󰅖"; label: "Annuler"; onTap: d.closeLink() }
+                    Chip { glyph: "󰐃"; label: d.linkMode === "edit" ? "Enregistrer" : "Épingler"; strong: true; enabled: d.linkValid; opacity: enabled ? 1 : 0.4
+                           onTap: { d.tpl.saveLink(d.linkOld, d.linkDraft); d.closeLink() } }
+                }
+            }
+        }
+    }
+
     // ── composants ────────────────────────────────────────────────────────────
+    component Field: Rectangle {
+        id: fld
+        property alias text: fin.text
+        property string placeholder: ""
+        property bool mono: false
+        property Item next: null            // Tab : champ suivant
+        function forceActiveFocus() { fin.forceActiveFocus() }
+        implicitHeight: 40; radius: 10
+        color: ColorUtils.applyAlpha(Appearance.colors.fg, 0.05)
+        border.width: 1; border.color: fin.activeFocus ? ColorUtils.applyAlpha(d.glow, 0.7) : ColorUtils.applyAlpha(Appearance.colors.fg, 0.1)
+        TextInput {
+            id: fin
+            anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
+            verticalAlignment: TextInput.AlignVCenter; clip: true
+            font.family: fld.mono ? "JetBrainsMono Nerd Font" : Appearance.font.family; font.pixelSize: 14
+            color: Appearance.colors.fg; selectionColor: ColorUtils.applyAlpha(d.glow, 0.4)
+            Keys.onEscapePressed: d.closeLink()
+            Keys.onTabPressed: if (fld.next) fld.next.forceActiveFocus()
+            Keys.onReturnPressed: if (d.linkValid) { d.tpl.saveLink(d.linkOld, d.linkDraft); d.closeLink() }
+            Text { anchors.fill: parent; verticalAlignment: Text.AlignVCenter; visible: fin.text === ""; text: fld.placeholder; elide: Text.ElideRight
+                   font: fin.font; color: ColorUtils.applyAlpha(Appearance.colors.fg, 0.3) }
+        }
+        MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onPressed: (m) => { fin.forceActiveFocus(); m.accepted = false } }
+    }
     // grille de 8 colonnes : 2 rangées égales + une rangée basse de 116 px ; tailles imposées (pas celles du contenu)
     readonly property real colW: (grid.width - 7 * 12) / 8
     readonly property real rowH: (grid.height - 116 - 2 * 12) / 2

@@ -164,6 +164,21 @@ def icon_path(name):
     return ""
 
 
+def list_icons():
+    """Noms des icônes d'applis installées (hicolor, flatpak, pixmaps), pour le chercheur de logo."""
+    roots = [f"{HOME}/.local/share/icons/hicolor", f"{HOME}/.local/share/flatpak/exports/share/icons/hicolor",
+             "/var/lib/flatpak/exports/share/icons/hicolor", "/usr/share/icons/hicolor"]
+    names = set()
+    for r in roots:
+        for p in glob.glob(f"{r}/*/apps/*"):
+            n = os.path.basename(p).rsplit(".", 1)[0]
+            if not n.endswith("-symbolic"):
+                names.add(n)
+    for p in glob.glob("/usr/share/pixmaps/*.*"):
+        names.add(os.path.basename(p).rsplit(".", 1)[0])
+    return sorted(names, key=str.lower)
+
+
 def test():
     now = 1_800_000_000
     assert ago(now - 120, now) == "il y a 2 min"
@@ -189,6 +204,8 @@ def test():
 if __name__ == "__main__":
     if "--test" in sys.argv:
         test()
+    elif sys.argv[1:2] == ["--list-icons"]:
+        print(json.dumps(list_icons()))
     elif sys.argv[1:2] == ["--icons"]:
         print(json.dumps({n: icon_path(n) for n in sys.argv[2:]}))
     else:

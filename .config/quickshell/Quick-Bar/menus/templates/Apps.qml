@@ -32,14 +32,25 @@ T.Grid {
     contentH: layout === "grid" ? Math.min(Math.ceil(menu.items.length / cols), rows) * Math.round(Math.floor((menu.fullW - 52) / cols) * ratio) : altH
 
     // liaison : se remplit dès que Quickshell a fini de lire les .desktop
+    // Liens : commandes épinglées à la main (clic droit dans les épinglés du Tableau) → [menu] links
+    //   { name, cmd, term (dans le terminal par défaut), hold (le garder ouvert à la fin), icon }
+    readonly property var links: Config.get("menu.links", [])
+    function linkRun(l) {
+        const sh = l.cmd + (l.term && l.hold ? "; echo; read -n1 -rsp 'Appuie sur une touche pour fermer…'" : "")
+        return l.term ? Config.term(l.name, ["bash", "-c", sh]) : ["bash", "-c", l.cmd]
+    }
+    readonly property var linkItems: links.map(l => ({ t: l.name, sub: (l.term ? "terminal · " : "") + l.cmd, icon: l.icon || "",
+                                                        glyph: l.icon ? "" : "󰆍", id: "link:" + l.name, link: l, run: linkRun(l) }))
     readonly property var allApps: DesktopEntries.applications.values
         .filter(e => !e.noDisplay)
         .map(e => ({ t: e.name, sub: e.genericName || e.comment || "", icon: e.icon, entry: e }))
+        .concat(linkItems)
         .sort((x, y) => x.t.localeCompare(y.t))
     // Tableau : les épinglés passent en tête (←→ les parcourent tant qu'on ne cherche pas)
     readonly property var pinIds: Config.get("menu.pinned", ["steam", "dev.vencord.vesktop", "zen", "kitty", "thunar", "spotify", "blender", "windsurf"])
     readonly property var pins: layout !== "tableau" ? [] : pinIds
-        .map(p => { const q = String(p).toLowerCase(), id = x => (x.entry.id || "").toLowerCase()
+        .map(p => { if (String(p).startsWith("link:")) return linkItems.find(x => x.id === String(p))
+                    const q = String(p).toLowerCase(), id = x => (x.entry ? x.entry.id || "" : "").toLowerCase()
                     // identifiant exact, puis « org.xfce.thunar » pour « thunar », puis un début d'identifiant
                     return allApps.find(x => id(x) === q) || allApps.find(x => id(x).endsWith("." + q)) || allApps.find(x => id(x).startsWith(q)) })
         .filter((x, i, arr) => x && arr.indexOf(x) === i).slice(0, 16)
@@ -55,9 +66,22 @@ T.Grid {
         }
     }
     // Épinglés : Ctrl+P / clic droit (épingler, désépingler), Ctrl+←→ (déplacer) → [menu] pinned (identifiants .desktop)
-    function savePins(list) { Config.set("menu.pinned", list.map(x => x.entry.id)) }
+    function savePins(list) { Config.set("menu.pinned", list.map(x => x.entry ? x.entry.id : x.id)) }
+    // crée ou modifie un lien (oldName = son ancien nom, "" pour un nouveau) ; épinglé d'office
+    function saveLink(oldName, l) {
+        const ls = links.filter(x => x.name !== oldName && x.name !== l.name).concat([l])
+        Config.set("menu.links", ls)
+        const ids = pinIds.map(String), oi = ids.indexOf("link:" + oldName)
+        if (oi >= 0) ids[oi] = "link:" + l.name
+        else if (ids.indexOf("link:" + l.name) < 0 && ids.length < 16) ids.push("link:" + l.name)
+        Config.set("menu.pinned", ids)
+    }
+    function deleteLink(name) {
+        Config.set("menu.links", links.filter(x => x.name !== name))
+        Config.set("menu.pinned", pinIds.map(String).filter(x => x !== "link:" + name))
+    }
     function togglePin(it) {
-        if (!it || !it.entry) return
+        if (!it || !(it.entry || it.link)) return
         const i = pins.indexOf(it)
         if (i >= 0) savePins(pins.filter(x => x !== it))
         else if (pins.length < 16) savePins(pins.concat([it]))     // 2 pages de 8
