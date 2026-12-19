@@ -1274,6 +1274,36 @@ class OpenRGBController:
         gpu_status = " (y compris GPU)" if self.gpu else ""
         print(f"✅ Couleur {color_name} appliquée à tous les périphériques{gpu_status}")
     
+    def mode_custom(self, effect, hex_color):
+        """Mode Custom de Quick-Bar (onglet RGB) : une couleur choisie et un effet —
+        fixe, respiration (4 s), pulsation (battement de cœur), vague ou rotation (ventilos synchronisés)."""
+        print(f"🎨 Custom {effect} {hex_color}")
+        color = self.hex_to_rgbcolor(hex_color)
+        black = RGBColor(0, 0, 0)
+        for device in self.get_all_devices():            # tout le monde part de la couleur pleine
+            self.set_static(device, color)
+        if effect == "fixe":
+            return                                        # comme fixed_ : le processus reste en vie
+        start = time.time()
+        while self.running and self.current_mode.startswith("custom_"):
+            t = time.time() - start
+            if effect in ("vague", "rotation") and self.fan_sync:
+                dim = self.interpolate_color(black, color, 0.10)
+                if effect == "vague":
+                    self.fans_wave(color, dim, speed=0.6)
+                else:
+                    self.fans_spin([color, self.interpolate_color(black, color, 0.45), dim], speed=0.8)
+            elif effect == "pulsation":                   # deux battements puis repos
+                p = t % 1.4
+                k = max(math.exp(-((p - 0.15) / 0.07) ** 2), 0.7 * math.exp(-((p - 0.45) / 0.07) ** 2))
+                for device in self.get_all_devices():
+                    self.set_static(device, self.interpolate_color(black, color, 0.06 + 0.94 * k))
+            else:                                         # respiration (et vague/rotation sans ventilos)
+                k = (0.5 - 0.5 * math.cos(2 * math.pi * t / 4.0)) ** 2
+                for device in self.get_all_devices():
+                    self.set_static(device, self.interpolate_color(black, color, 0.04 + 0.96 * k))
+            time.sleep(0.03)
+
     def mode_cava(self):
         """Visualiseur audio : chaque ventilo = une bande de fréquence (VU-mètre),
         couleurs wallust. Lit cava en sortie brute (mono, n barres)."""
@@ -1390,6 +1420,11 @@ class OpenRGBController:
         elif mode.startswith("fixed_"):
             color_name = mode.replace("fixed_", "")
             self.mode_fixed_color(color_name)
+        elif mode.startswith("custom_"):                  # custom_<effet>_<#RRGGBB>
+            _, effect, hex_color = mode.split("_", 2)
+            self.animation_thread = threading.Thread(target=self.mode_custom, args=(effect, hex_color))
+            self.animation_thread.daemon = True
+            self.animation_thread.start()
     
     def stop_current_mode(self):
         """Arrête le mode actuel"""

@@ -5,8 +5,8 @@
 @use "sass:color";
 @use "sass:math";
 
-$bg: rgb(2,2,3);
-$fg: rgb(237,230,202);
+$bg: rgb(1,1,2);
+$fg: rgb(123,181,161);
 
 // ── contraste ───────────────────────────────────────────────────────────────
 @function _ch($v) {
@@ -33,11 +33,11 @@ $fg: rgb(237,230,202);
 }
 
 // texte : la couleur de texte de wallust, légèrement teintée par l'accent (garde l'ambiance du fond)
-$text: legible(color.mix($fg, rgb(79,198,72), 80%), $min: 7);
+$text: legible(color.mix($fg, rgb(22,119,93), 80%), $min: 7);
 
 $surface-strongest: $bg;
 $surface-strong: $bg;
-$surface-moderate: rgb(79,198,72);
+$surface-moderate: rgb(22,119,93);
 $surface-weak: $bg;
 $surface-weakest: $bg;
 
@@ -47,41 +47,41 @@ $white-moderate: rgba($text, 0.34);
 $white-weak: rgba($text, 0.14);
 $white-weakest: rgba($text, 0.06);
 
-$black-strongest: rgb(74,76,87);
-$black-strong: rgba(74,76,87, 0.87);
-$black-moderate: rgba(130,98,202, 0.42);
-$black-weak: rgba(74,76,87, 0.15);
-$black-weakest: rgba(79,198,72, 0.06);
+$black-strongest: rgb(97,25,21);
+$black-strong: rgba(97,25,21, 0.87);
+$black-moderate: rgba(132,52,25, 0.42);
+$black-weak: rgba(97,25,21, 0.15);
+$black-weakest: rgba(22,119,93, 0.06);
 
-$red-normal: legible(rgb(130,98,202), $min: 3);         // accent : glyphes, curseurs, défilement, infobulles
-$red-light: legible(rgb(94,121,92));                   // texte sélectionné, survol du bouton fermer
+$red-normal: legible(rgb(132,52,25), $min: 3);         // accent : glyphes, curseurs, défilement, infobulles
+$red-light: legible(rgb(21,102,125));                   // texte sélectionné, survol du bouton fermer
 $orange-normal: rgba($bg, 0.8);
 $orange-light: $bg;
 $yellow-normal: $bg;
 $yellow-light: $bg;
-$green-normal: rgb(79,198,72);
-$green-light: rgb(74,140,191);
-$cyan-normal: rgb(79,198,72);
-$cyan-light: rgb(79,198,72);
+$green-normal: rgb(22,119,93);
+$green-light: rgb(22,112,122);
+$cyan-normal: rgb(22,119,93);
+$cyan-light: rgb(22,119,93);
 $blue-normal: $bg;
 $blue-light: $bg;
-$purple-normal: rgb(79,198,72);
-$purple-light: rgb(237,230,202);
-$pink-normal: legible(rgb(74,140,191));                 // texte des boutons, de la barre de titre, des champs
-$pink-light: rgb(237,230,202);
-$pink-custom: rgb(78,93,77);
-$pink: rgb(143,93,71);
-$red: legible(rgb(198,91,42), $min: 3);                // bordures et texte des menus, onglets, listes
-$red-custom: legible(rgb(90,119,141), $on: $pink-custom); // texte au survol dans Thunar (sur pink-custom)
+$purple-normal: rgb(22,119,93);
+$purple-light: rgb(168,197,187);
+$pink-normal: legible(rgb(22,112,122));                 // texte des boutons, de la barre de titre, des champs
+$pink-light: rgb(98,155,136);
+$pink-custom: rgb(19,78,95);
+$pink: rgb(87,26,26);
+$red: legible(rgb(110,33,33), $min: 3);                // bordures et texte des menus, onglets, listes
+$red-custom: legible(rgb(20,87,94), $on: $pink-custom); // texte au survol dans Thunar (sur pink-custom)
 
 $accent-primary: $purple-normal;
-$accent-secondary: rgb(79,198,72);
+$accent-secondary: rgb(22,119,93);
 
 // couleurs d'état (erreur, avertissement, succès, liens) : vraies teintes, à peine fondues dans la palette
-$error: legible(color.mix(#e5484d, rgb(130,98,202), 80%), $min: 3);
-$warning: legible(color.mix(#f0a020, rgb(130,98,202), 80%), $min: 3);
-$success: legible(color.mix(#3fb950, rgb(130,98,202), 80%), $min: 3);
-$link: legible(rgb(79,198,72));
+$error: legible(color.mix(#e5484d, rgb(132,52,25), 80%), $min: 3);
+$warning: legible(color.mix(#f0a020, rgb(132,52,25), 80%), $min: 3);
+$success: legible(color.mix(#3fb950, rgb(132,52,25), 80%), $min: 3);
+$link: legible(rgb(22,119,93));
 
 // TODO: is there a better way to do this? this is for example used in gnome-calculator for the result top-border
 @define-color borders #{"" +$surface-strong};
@@ -92,5 +92,5 @@ $link: legible(rgb(79,198,72));
 @define-color theme_fg_color #{"" + $text};
 @define-color theme_bg_color #{"" + $bg};
 // sélection translucide : la vue en grille de Thunar (ExoIconView) la peint directement, sans passer par le CSS
-@define-color theme_selected_bg_color #{"" + rgba(79,198,72, 0.30)};
+@define-color theme_selected_bg_color #{"" + rgba(22,119,93, 0.30)};
 @define-color theme_selected_fg_color #{"" + $text};

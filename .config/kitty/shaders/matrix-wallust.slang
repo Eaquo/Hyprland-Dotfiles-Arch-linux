@@ -14,8 +14,8 @@ static const float SPEED = 0.5f;
 // ~/.config/kitty/shaders/matrix-wallust.pipeline
 static const float RAIN_OPACITY = 0.35f;
 // Couleurs injectées par wallust (template: ~/.config/wallust/templates/templates/kitty-matrix.slang)
-static const float3 RAIN_HEAD = float3(132.0f, 215.0f, 127.0f) / 255.0f;
-static const float3 RAIN_BODY = float3(117.0f, 168.0f, 113.0f) / 255.0f;
+static const float3 RAIN_HEAD = float3(92.0f, 160.0f, 142.0f) / 255.0f;
+static const float3 RAIN_BODY = float3(94.0f, 154.0f, 171.0f) / 255.0f;
 static const float STRIP_CHARS_MIN = 7.0f;
 static const float STRIP_CHARS_MAX = 40.0f;
 static const float STRIP_CHAR_HEIGHT = 0.15f;

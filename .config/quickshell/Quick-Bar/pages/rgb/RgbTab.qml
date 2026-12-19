@@ -19,6 +19,8 @@ Item {
     property string current: ""   // arg du mode actif (ex. "cava", "sequence_2")
     // Nom lisible du mode actif (via config), pour l'afficher au centre de l'en-tête.
     readonly property string currentName: {
+        if (root.current.indexOf("custom_") === 0)
+            return "Custom · " + root._effectName(root.current.split("_")[1])
         for (var i = 0; i < modes.length; i++) {
             var p = String(modes[i].command || "").trim().split(/\s+/)
             if (p[p.length - 1] === root.current) return modes[i].name
@@ -114,6 +116,33 @@ Item {
     }
     property var _applyProc: Process { id: applyProc }
 
+    // Tiroir à droite : "" (fermé) ou "custom" (couleur + effet OpenRGB)
+    property string drawer: ""
+
+    // ── Custom : une couleur + un effet → « custom_<effet>_<#RRGGBB> » (OpenRGB_Controller.py) ──
+    readonly property var effects: [["fixe", "Fixe", "󰝤"], ["respiration", "Respiration", "󰧞"],
+        ["pulsation", "Pulsation", "󰣐"], ["vague", "Vague", "󰼸"], ["rotation", "Rotation", "󰑓"]]
+    readonly property var presets: ["#ff1f4b", "#ff7a00", "#ffd400", "#3dff6e", "#00e5ff",
+                                    "#2f6bff", "#8a3dff", "#ff2bd6", "#ffffff"]
+    property string customColor: "#8a3dff"
+    property string customEffect: "respiration"
+    function _effectName(key) {
+        for (var i = 0; i < effects.length; i++) if (effects[i][0] === key) return effects[i][1]
+        return key
+    }
+    function _openCustom() {
+        if (root.current.indexOf("custom_") === 0) {   // reprend le réglage en cours
+            var p = root.current.split("_")
+            root.customEffect = p[1]; root.customColor = p.slice(2).join("_")
+        }
+        root.drawer = "custom"
+    }
+    function _applyCustom() {
+        var arg = "custom_" + root.customEffect + "_" + root.customColor
+        root._writeSeq(arg); root.current = arg
+        root.drawer = ""
+    }
+
     Column {
         anchors.fill: parent
         spacing: 12
@@ -150,17 +179,20 @@ Item {
                 color: Appearance.colors.dim
             }
 
-            Rectangle {
+            Row {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                width: 110; height: 32; radius: 8
-                color: ColorUtils.applyAlpha(Appearance.colors.bg, 0.5)
-                border.color: Qt.rgba(1, 1, 1, 0.08); border.width: 1
-                Text {
-                    anchors.centerIn: parent; text: "󰑐  Rafraîchir"
-                    font.family: Appearance.font.family; font.pixelSize: 12; color: Appearance.colors.fg
+                spacing: 8
+                Rectangle {
+                    width: 110; height: 32; radius: 8
+                    color: ColorUtils.applyAlpha(Appearance.colors.bg, 0.5)
+                    border.color: Qt.rgba(1, 1, 1, 0.08); border.width: 1
+                    Text {
+                        anchors.centerIn: parent; text: "󰑐  Rafraîchir"
+                        font.family: Appearance.font.family; font.pixelSize: 12; color: Appearance.colors.fg
+                    }
+                    MouseArea { anchors.fill: parent; onClicked: root._load() }
                 }
-                MouseArea { anchors.fill: parent; onClicked: root._load() }
             }
         }
 
@@ -252,7 +284,8 @@ Item {
                     var p = String(modelData.command || "").trim().split(/\s+/)
                     return p[p.length - 1]
                 }
-                readonly property bool isActive: root.current !== "" && root.current === arg
+                readonly property bool isActive: root.current !== "" && (root.current === arg
+                                                 || (arg === "custom" && root.current.indexOf("custom_") === 0))
                 readonly property bool isOff: arg === "off"
 
                 Rectangle {
@@ -339,7 +372,7 @@ Item {
                     MouseArea {
                         id: tapArea
                         anchors.fill: parent
-                        onClicked: root._apply(modelData.command)
+                        onClicked: cell.arg === "custom" ? root._openCustom() : root._apply(modelData.command)
                     }
                 }
             }
@@ -352,5 +385,153 @@ Item {
         font.family: Appearance.font.family; font.pixelSize: 14
         color: Appearance.colors.dim
         text: root.loading ? "Chargement des modes…" : "Aucun mode RGB."
+    }
+
+    // ── Tiroir du réglage Custom ─────────────────────────────────────────────────────
+    MouseArea {   // voile : un tap à côté ferme le tiroir
+        anchors.fill: parent
+        visible: root.drawer !== ""
+        onClicked: root.drawer = ""
+        onWheel: (w) => w.accepted = true
+        Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.45) }
+    }
+    Rectangle {
+        id: panel
+        width: Math.min(620, root.width * 0.46)
+        height: root.height
+        y: 0
+        x: root.drawer !== "" ? root.width - width : root.width + 20
+        Behavior on x { NumberAnimation { duration: Appearance.dur(320); easing.type: Easing.OutCubic } }
+        visible: x < root.width
+        radius: 22
+        color: ColorUtils.applyAlpha(Appearance.colors.bg, 0.94)
+        border.color: ColorUtils.applyAlpha(Appearance.colors.accent, 0.35); border.width: 1
+        MouseArea { anchors.fill: parent }   // les taps dans le tiroir ne le ferment pas
+
+        // en-tête du tiroir
+        Item {
+            id: phead
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
+            height: 34
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "  Custom"
+                font.family: Appearance.font.family; font.pixelSize: 18; font.weight: Font.Bold
+                color: Appearance.colors.fg
+            }
+            Rectangle {
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                width: 34; height: 34; radius: 17
+                color: ColorUtils.applyAlpha(Appearance.colors.fg, 0.08)
+                Text { anchors.centerIn: parent; text: "󰅖"; font.family: Appearance.font.family; font.pixelSize: 16; color: Appearance.colors.fg }
+                MouseArea { anchors.fill: parent; onClicked: root.drawer = "" }
+            }
+        }
+
+        // ── Custom : couleur + effet ──
+        Column {
+            visible: root.drawer === "custom"
+            anchors { left: parent.left; right: parent.right; top: phead.bottom; margins: 18 }
+            spacing: 14
+
+            // aperçu : la couleur choisie, animée comme l'effet
+            Rectangle {
+                id: swatch
+                width: parent.width; height: 70; radius: 18
+                color: Qt.rgba(0, 0, 0, 0.35)
+                Rectangle {
+                    id: glow
+                    anchors.centerIn: parent
+                    width: parent.width - 24; height: 34; radius: 17
+                    color: root.customColor
+                    SequentialAnimation on opacity {
+                        running: root.drawer === "custom" && (root.customEffect === "respiration" || root.customEffect === "pulsation")
+                        loops: Animation.Infinite
+                        onRunningChanged: if (!running) glow.opacity = 1
+                        NumberAnimation { to: 0.1; duration: root.customEffect === "pulsation" ? 220 : 2000; easing.type: Easing.InOutSine }
+                        NumberAnimation { to: 1; duration: root.customEffect === "pulsation" ? 160 : 2000; easing.type: Easing.InOutSine }
+                        PauseAnimation { duration: root.customEffect === "pulsation" ? 600 : 0 }
+                    }
+                }
+            }
+
+            Text { text: "COULEUR"; font.family: Appearance.font.family; font.pixelSize: 11; font.letterSpacing: 2; color: Appearance.colors.dim }
+            Flow {   // palette wallust (color1 → color15) puis teintes vives
+                width: parent.width; spacing: 8
+                Repeater {
+                    model: 24
+                    delegate: Rectangle {
+                        required property int index
+                        readonly property string hex: index < 15 ? String(Appearance.colors["color" + (index + 1)])
+                                                                  : root.presets[index - 15]
+                        width: 40; height: 40; radius: 20
+                        color: hex
+                        border.color: root.customColor.toLowerCase() === hex.toLowerCase() ? Appearance.colors.fg : Qt.rgba(1, 1, 1, 0.12)
+                        border.width: root.customColor.toLowerCase() === hex.toLowerCase() ? 3 : 1
+                        MouseArea { anchors.fill: parent; onClicked: root.customColor = parent.hex }
+                    }
+                }
+            }
+            // teinte libre : une bande de couleurs, on glisse le doigt
+            Rectangle {
+                id: hue
+                width: parent.width; height: 26; radius: 13
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.000; color: "#ff0000" }
+                    GradientStop { position: 0.167; color: "#ffff00" }
+                    GradientStop { position: 0.333; color: "#00ff00" }
+                    GradientStop { position: 0.500; color: "#00ffff" }
+                    GradientStop { position: 0.667; color: "#0000ff" }
+                    GradientStop { position: 0.833; color: "#ff00ff" }
+                    GradientStop { position: 1.000; color: "#ff0000" }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    preventStealing: true
+                    function pick(m) { root.customColor = String(Qt.hsva(Math.max(0, Math.min(0.999, m.x / width)), 1, 1, 1)) }
+                    onPressed: (m) => pick(m)
+                    onPositionChanged: (m) => pick(m)
+                }
+            }
+
+            Text { text: "EFFET"; font.family: Appearance.font.family; font.pixelSize: 11; font.letterSpacing: 2; color: Appearance.colors.dim }
+            Flow {
+                width: parent.width; spacing: 8
+                Repeater {
+                    model: root.effects
+                    delegate: Rectangle {
+                        id: ef
+                        required property var modelData
+                        readonly property bool on: root.customEffect === modelData[0]
+                        width: (parent.width - 16) / 3; height: 52; radius: 14
+                        color: on ? ColorUtils.applyAlpha(Appearance.colors.accent, 0.22) : ColorUtils.applyAlpha(Appearance.colors.fg, 0.05)
+                        border.color: on ? Appearance.colors.accent : Qt.rgba(1, 1, 1, 0.06)
+                        border.width: on ? 2 : 1
+                        Row {
+                            anchors.centerIn: parent; spacing: 8
+                            Text { text: ef.modelData[2]; font.family: Appearance.font.family; font.pixelSize: 18
+                                   color: ef.on ? Appearance.colors.accent : Appearance.colors.fg; anchors.verticalCenter: parent.verticalCenter }
+                            Text { text: ef.modelData[1]; font.family: Appearance.font.family; font.pixelSize: 13; font.weight: Font.Bold
+                                   color: ef.on ? Appearance.colors.accent : Appearance.colors.fg; anchors.verticalCenter: parent.verticalCenter }
+                        }
+                        MouseArea { anchors.fill: parent; onClicked: root.customEffect = ef.modelData[0] }
+                    }
+                }
+            }
+            Text {
+                width: parent.width; wrapMode: Text.WordWrap
+                visible: root.customEffect === "vague" || root.customEffect === "rotation"
+                text: "Vague et Rotation animent les ventilateurs ; le reste garde la couleur pleine."
+                font.family: Appearance.font.family; font.pixelSize: 11; color: Appearance.colors.dim
+            }
+            Rectangle {
+                width: parent.width; height: 50; radius: 16
+                color: Appearance.colors.accent
+                Text { anchors.centerIn: parent; text: "Appliquer"; font.family: Appearance.font.family
+                       font.pixelSize: 15; font.weight: Font.Bold; color: Appearance.colors.bg }
+                MouseArea { anchors.fill: parent; onClicked: root._applyCustom() }
+            }
+        }
     }
 }

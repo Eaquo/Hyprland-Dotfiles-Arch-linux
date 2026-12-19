@@ -62,6 +62,7 @@ while i < len(argv):
         takes = False
         if a == "-no-custom": req["noCustom"] = True
         elif a == "-password": req["password"] = True
+        elif a == "--complete": req["complete"] = True       # Tab recopie la suggestion dans la saisie (menu commande)
         elif a == "--apps": apps = True
     i += 2 if takes else 1
 if apps: req["template"] = "apps"

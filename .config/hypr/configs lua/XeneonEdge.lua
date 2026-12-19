@@ -97,10 +97,11 @@ hl.window_rule({
 			   workspace = "8 silent",
 })
 
--- Discord
+-- Discord (Vesktop) : scratchpad pypr « vesk » (glisse depuis la gauche, bouton du panneau Discord
+-- de Quick-Bar / SUPER+MAJ+D) → toujours flottant ; pypr gère taille, position et masquage.
 hl.window_rule({
-	match     = { class = "^(dev.vencord.Vesktop)$" },
-			   workspace = "8 silent",
+	match = { class = "^(dev.vencord.Vesktop)$" },
+	float = true,
 })
 
 

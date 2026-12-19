@@ -20,7 +20,7 @@ check_contrast = true
 #  * softdark16  - softdark with 16 color variation
 #  * softlight   - Light with soft pastel colors, counterpart of `harddark`
 #  * softlight16 - softlight with 16 color variation
-palette = "kmeans"
+palette = "salience"
 
 # Difference between similar colors, used by the colorspace:
 #  1          Not perceptible by human eyes.
@@ -29,6 +29,7 @@ palette = "kmeans"
 #  11 - 49    Colors are more similar than opposite
 #  100        Colors are exact opposite
 threshold = 10
+saturation = 70
 
 [templates]
 nvim_lua.template = "nvim-palette.lua"   # thème nvim « wallust » (~/.config/nvim/colors/wallust.lua)

@@ -68,7 +68,7 @@ dir    = "~/Pictures/wallpapers"
 videos = "~/Pictures/wallpapers/Video"
 
 [theme]
-palette        = "matugen"
+palette        = "wallust"
 matugen_prefer = "saturation"
 matugen_mode   = "smart"
 matugen_type = "scheme-content"
@@ -109,8 +109,9 @@ labels         = false
 launcher_style = "hive"
 
 [menu]
-style       = "glass"
-apps_layout = "hive"
+style       = "quickbar"
+pinned = ["steam", "zen", "dev.vencord.Vesktop", "kitty", "spotify", "windsurf", "io.tangencylabs.solidcraft", "dev.warp.Warp", "org.neovim.nvim", "org.kde.kate"]
+apps_layout = "tableau"
 
 [lock]
 auto_minutes = 10
@@ -127,3 +128,6 @@ notify_disconnect = false
 [quicksettings]
 tiles = ["touch", "screen", "config", "bluetooth", "wifi", "caffeine", "focus", "dnd", "nightlight", "blur", "opacity", "power", "jarvis", "filter", "coding"]
 columns = 4
+
+[spotify]
+snake = false

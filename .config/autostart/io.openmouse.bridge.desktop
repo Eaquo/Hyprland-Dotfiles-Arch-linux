@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=OpenMouse Bridge
+Exec="/home/florian/.local/share/openmouse-bridge/openmouse-bridge"
+Hidden=false
+X-GNOME-Autostart-enabled=true
+NoDisplay=true

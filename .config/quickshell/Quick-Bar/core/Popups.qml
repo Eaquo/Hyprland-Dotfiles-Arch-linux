@@ -22,6 +22,8 @@ QtObject {
     property bool quickOpen:         false
     property bool clipboardOpen:     false
     property bool spotifyOpen:       false   // panneau Spotify (bord droit, SUPER+SHIFT+S)
+    property bool githubOpen:        false   // panneau GitHub (bord gauche, CTRL+SUPER+G)
+    property bool discordOpen:       false   // panneau Discord (bord gauche, SUPER+MAJ+D)
     property bool settingsOpen:      false
     property bool eqCenterOpen:      false
     property bool touchHidden:       false   // fenêtre envoyée sur le Xeneon (services/XeneonSend.qml) : TouchPanel effacé   // centre audio flottant (clic droit volume / micro de la barre)   // fenêtre Réglages (tuile Config, SUPER+F1)
@@ -76,10 +78,12 @@ QtObject {
     readonly property bool anyOpen: audioOpen || networkOpen || batteryOpen
                                     || notificationsOpen || archMenuOpen
                                     || dashboardOpen || wallpaperOpen || wallCinemaOpen || sessionOpen || quickOpen
-                                    || clipboardOpen || spotifyOpen || eqCenterOpen
+                                    || clipboardOpen || spotifyOpen || githubOpen || discordOpen || eqCenterOpen
 
     function closeAll() {
         spotifyOpen       = false
+        githubOpen        = false
+        discordOpen       = false
         // les Réglages restent ouverts : on les ferme soi-même (croix, Échap, SUPER+F1)
         audioOpen         = false
         networkOpen       = false

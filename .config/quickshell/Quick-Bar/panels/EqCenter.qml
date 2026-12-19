@@ -73,7 +73,7 @@ PanelWindow {
         width: Math.min(root.width - 120, 1560); height: Math.min(root.height - 160, 760)
         anchors.centerIn: parent
         radius: 26
-        color: ColorUtils.applyAlpha(Appearance.colors.bg, 0.96)
+        color: Appearance.colors.bg            // opaque : rien ne transparaît derrière l'égaliseur
         border.width: 1; border.color: ColorUtils.applyAlpha(Appearance.colors.accent, 0.35)
         opacity: root.p
         scale: 0.92 + 0.08 * root.p

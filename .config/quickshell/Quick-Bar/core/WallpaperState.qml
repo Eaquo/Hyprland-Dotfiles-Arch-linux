@@ -35,7 +35,7 @@ QtObject {
     property int    autoMinutes:     15
 
     // Thèmes disponibles (nom = fichier shaders/<nom>.frag.qsb)
-    readonly property var themes: ["matrix", "aurora", "underwater", "cyberpunk", "braindance", "mana"]
+    readonly property var themes: ["matrix", "neonhex4", "neonhex3", "neonhex3d", "neonhexw", "neonhex", "neonhex2", "aurora", "underwater", "cyberpunk", "braindance", "mana"]
 
     // Effet d'image du fond (ImageMagick, scripts/system/wall-effect.sh) : part de l'image d'origine, recolore la
     // palette. Un nouveau fond repart sans effet.

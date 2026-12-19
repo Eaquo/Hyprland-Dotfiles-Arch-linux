@@ -62,9 +62,12 @@ hl.on("hyprland.start", function()
 
 	-- Corsair display default
 	-- hl.exec_cmd("bash -c 'sleep 5 && hyprctl dispatch workspace 8'")
-	hl.exec_cmd("[workspace special:magic silent] spotify")
+	hl.exec_cmd("spotify --minimized")
 	-- Discord en Flatpak : le paquet Arch « discord » (auto-mise à jour dans ~/.config/discord) restait bloqué sans fenêtre
-	hl.exec_cmd("[workspace special:magic silent] flatpak run dev.vencord.Vesktop")
+	hl.exec_cmd("dev.vencord.Vesktop -m")
+	-- Vesktop s'ouvre sur #今・animfin : lien discord:// (Vesktop en est le gestionnaire) une fois sa fenêtre
+	-- chargée. Un lien en argument de lancement est ignoré ; il faut passer par xdg-open.
+ -- hl.exec_cmd("bash -c 'for i in $(seq 90); do hyprctl clients | grep -q dev.vencord.Vesktop && break; sleep 1; done; sleep 10; xdg-open discord://-/channels/1517138021105799169/1517143907635302531'")
 end)
 
 -- ── Optionnel : actions à l'extinction ───────────────────────────────────────

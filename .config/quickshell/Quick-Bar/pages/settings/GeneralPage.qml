@@ -18,6 +18,44 @@ ColumnLayout {
         command: ["sh", "-c", "for t in " + page.terminals.join(" ") + "; do command -v $t >/dev/null && echo $t; done"]
         stdout: StdioCollector { onStreamFinished: page.installed = text.trim().split("\n").filter(t => t !== "") }
     }
+    // Applications par défaut (scripts/system/default-apps.py → ~/.config/mimeapps.list) : système et Quick-Bar
+    readonly property string defScript: Quickshell.shellDir + "/scripts/system/default-apps.py"
+    property var defRoles: []
+    readonly property var defDesc: ({
+        browser: "liens web (http, https), pages HTML",
+        files: "dossiers : explorateur, « Dossier » des menus",
+        text: "texte, Markdown, scripts, JSON, TOML, code…",
+        image: "png, jpeg, webp, gif, svg…",
+        video: "mp4, mkv, webm…",
+        audio: "mp3, flac, ogg, wav…",
+        pdf: "documents PDF",
+        archive: "zip, tar, 7z, rar…",
+        mail: "liens mailto:"
+    })
+    function loadDefaults() { defList.running = false; defList.running = true }
+    Process {
+        id: defList
+        running: true
+        command: ["python3", "-I", page.defScript, "list"]
+        stdout: StdioCollector { onStreamFinished: { try { page.defRoles = JSON.parse(text) } catch (e) {} } }
+    }
+    Process { id: defSet; onExited: page.loadDefaults() }
+    function setDefault(key, id) {
+        defSet.command = ["python3", "-I", page.defScript, "set", key, id]
+        defSet.running = false; defSet.running = true
+    }
+    // options d'un rôle : [id, nom] ; nom en double (deux « Visionneur d'images ») → l'identifiant entre parenthèses
+    function defOptions(r) {
+        const names = r.apps.map(a => a.name)
+        return r.apps.map(a => [a.id, names.filter(n => n === a.name).length > 1 ? a.name + "  (" + a.id.replace(/\.desktop$/, "") + ")" : a.name])
+    }
+    // terminal de Quick-Bar → aussi le terminal par défaut du système (xdg-terminal-exec)
+    function syncTerminal(cmd) {
+        const r = defRoles.find(x => x.key === "terminal")
+        const a = r ? r.apps.find(x => x.id.replace(/\.desktop$/, "").toLowerCase().split(".").pop() === String(cmd).split("/").pop().toLowerCase()) : null
+        if (a) setDefault("terminal", a.id)
+    }
+
     // Sélecteur de fichier : zenity, sinon kdialog
     Process {
         id: picker
@@ -74,16 +112,34 @@ ColumnLayout {
     }
 
     SetCard {
-        title: "Applications"
+        title: "Applications par défaut"
+        Text {
+            Layout.fillWidth: true; wrapMode: Text.WordWrap
+            text: "Valables partout : Quick-Bar, xdg-open, Thunar, navigateurs, autres applis (~/.config/mimeapps.list)."
+            font.family: Appearance.font.family; font.pixelSize: 12; color: Appearance.colors.dim
+        }
+        Repeater {
+            model: page.defRoles.filter(r => r.key !== "terminal")
+            delegate: SetRow {
+                required property var modelData
+                title: modelData.label
+                desc: page.defDesc[modelData.key] || ""
+                SetDropdown {
+                    options: page.defOptions(modelData)
+                    current: modelData.current
+                    onPicked: (v) => page.setDefault(modelData.key, v)
+                }
+            }
+        }
         SetRow {
             title: "Terminal"
-            desc: "pour les actions de la barre : btop, capteurs, mises à jour, nmtui, éditeur…"
+            desc: "Quick-Bar (btop, capteurs, mises à jour, nmtui, éditeur…) et terminal par défaut du système"
             RowLayout {
                 spacing: 8
                 SetSeg {
                     options: page.installed.map(t => [t, t])
                     current: Config.terminal
-                    onPicked: (v) => Config.set("general.terminal", v === "kitty" ? null : v)
+                    onPicked: (v) => { Config.set("general.terminal", v === "kitty" ? null : v); page.syncTerminal(v) }
                 }
                 SetButton { label: "󰐊  Tester"; onTap: Quickshell.execDetached(Config.term("Quick-Bar", ["sh", "-c", "echo 'Terminal OK : " + Config.terminal + "'; sleep 3"])) }
             }
@@ -94,7 +150,7 @@ ColumnLayout {
                        onCommitted: (t) => { if (t.trim() !== "") Config.set("general.terminal", t.trim()) } }
         }
         SetRow {
-            title: "Éditeur de texte"; desc: "ouvre les fichiers texte depuis l'explorateur (dans le terminal)"
+            title: "Éditeur dans le terminal"; desc: "commande : l'explorateur de Quick-Bar et config.toml s'ouvrent avec (nvim, micro, helix…)"
             SetInput { implicitWidth: 300; text: String(Config.get("general.editor", "nvim")); placeholder: "nvim"
                        onCommitted: (t) => Config.set("general.editor", t.trim() === "" || t.trim() === "nvim" ? null : t.trim()) }
         }

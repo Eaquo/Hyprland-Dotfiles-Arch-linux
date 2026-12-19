@@ -25,9 +25,10 @@ hl.bind("PAUSE", hl.dsp.exec_cmd("wl-freeze -a"))
 
 -- ── Apps ──────────────────────────────────────────────────────────────────────
 -- Terminal
-hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd("warp-terminal"))
+hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd("kitty"))
+hl.bind("CTRL + Return", hl.dsp.exec_cmd("warp-terminal"))
 
--- Pypr toggles
+-- Pypr toggleas
 hl.bind(mainMod .. " + SHIFT + Return", hl.dsp.exec_cmd("pypr toggle term"))
 hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd("solidcraft"))
 -- Panneau Spotify de Quick-Bar (bord droit). La fenêtre Spotify (scratchpad pypr

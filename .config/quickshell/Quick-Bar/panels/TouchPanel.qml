@@ -590,6 +590,30 @@ Scope {
                 }
                     }
                 }
+
+                // Glisser du doigt : vers la gauche = onglet suivant, vers la droite = précédent.
+                // Au doigt seulement ; geste franc (≥ 140 px, nettement horizontal). Les curseurs et zones
+                // de glisser des pages (preventStealing) et les listes qui défilent gardent leur geste.
+                DragHandler {
+                    id: swipe
+                    target: null
+                    enabled: root.page !== "terminal"            // le glisser y sélectionne du texte
+                    acceptedDevices: PointerDevice.TouchScreen
+                    yAxis.enabled: false
+                    dragThreshold: 40
+                    property real dx: 0
+                    property real dy: 0
+                    onCentroidChanged: if (active) {
+                        dx = centroid.scenePosition.x - centroid.scenePressPosition.x
+                        dy = centroid.scenePosition.y - centroid.scenePressPosition.y
+                        pageShift.x = Math.max(-60, Math.min(60, dx * 0.25))   // la page suit un peu le doigt
+                    }
+                    onActiveChanged: if (!active) {
+                        pageShift.x = 0
+                        if (Math.abs(dx) >= 140 && Math.abs(dx) > 2 * Math.abs(dy)) root.stepTab(dx < 0 ? 1 : -1)
+                        dx = 0; dy = 0
+                    }
+                }
             }
         }
 

@@ -25,7 +25,9 @@ PanelWindow {
     readonly property int fh: Appearance.notchRadius
     readonly property int animDuration: Appearance.animDuration
     readonly property int panelWidth:  Config.get("spotify.width", 440)    // [spotify] dans config.toml
-    readonly property int panelHeight: Config.get("spotify.height", 730)
+    // hauteur = celle du contenu (serpent affiché ou replié), au moins [spotify] height (Spotify fermé)
+    property real panelHeight: Math.max(Config.get("spotify.height", 520), bodyCol.implicitHeight + 36)
+    Behavior on panelHeight { NumberAnimation { duration: Appearance.dur(260); easing.type: Easing.OutCubic } }
     // Toujours du côté opposé à la barre : à gauche quand la barre est à droite
     readonly property bool onLeft: Appearance.bar.position === "right"
 
@@ -84,6 +86,43 @@ PanelWindow {
     readonly property var streams: Mixer.streamsOf("spotify")
     readonly property real volume: streams.length ? streams[0].audio.volume : 0
     function setVolume(v) { Mixer.setVolume(streams, v) }
+
+    // ── Serpent musical : des notes naissent sur les temps forts (Cava), le serpent les mange ──
+    // grille aux proportions du graphe de contributions du panneau GitHub : 7 rangées de petites cases
+    readonly property int sCols: 40
+    readonly property int sRows: 7
+    property var notes: []               // [{ c, r, l }] case + intensité 1-4 (énergie au moment du temps fort)
+    property var snake: [{ c: 2, r: 2 }] // tête en premier
+    property int eaten: 0
+    readonly property bool snakeOn: Config.get("spotify.snake", true) !== false   // [spotify] snake, flèche de la carte
+    property real _energy: 0
+    function musicTick() {
+        // énergie globale + bande dominante → temps fort = pic au-dessus de la moyenne glissante
+        const b = CavaService.bars
+        let sum = 0, best = 0
+        for (let i = 0; i < b.length; i++) { sum += b[i]; if (b[i] > b[best]) best = i }
+        const e = sum / b.length
+        // temps fort = colonne de la bande dominante ; sinon une note au hasard, d'autant plus souvent que c'est fort
+        const beat = e > 8 && e > root._energy * 1.12
+        root._energy = root._energy * 0.85 + e * 0.15
+        if ((beat || Math.random() < 0.08 + e / 120) && notes.length < 14) {
+            const c = beat ? Math.min(sCols - 1, Math.floor(best / b.length * sCols)) : Math.floor(Math.random() * sCols)
+            const r = beat ? Math.max(0, sRows - 1 - Math.floor(b[best] / 100 * sRows)) : Math.floor(Math.random() * sRows)
+            if (!notes.some(n => n.c === c && n.r === r) && !snake.some(p => p.c === c && p.r === r))
+                notes = notes.concat([{ c: c, r: r, l: Math.max(1, Math.min(4, Math.ceil(b[best] / 25))) }])
+        }
+        // le serpent avance d'une case vers la note la plus proche (distance de Manhattan, grille ouverte)
+        const h = snake[0]
+        // rien à manger : il se balade autour du centre
+        const t = !notes.length ? { c: Math.floor(sCols / 2 + Math.sin(Date.now() / 900) * sCols / 3), r: Math.floor(sRows / 2 + Math.cos(Date.now() / 700) * 1.5) }
+                : notes.reduce((a, n) => Math.abs(n.c - h.c) + Math.abs(n.r - h.r) < Math.abs(a.c - h.c) + Math.abs(a.r - h.r) ? n : a)
+        if (t.c === h.c && t.r === h.r) return
+        const nh = t.c !== h.c ? { c: h.c + Math.sign(t.c - h.c), r: h.r } : { c: h.c, r: h.r + Math.sign(t.r - h.r) }
+        const hit = notes.findIndex(n => n.c === nh.c && n.r === nh.r)
+        if (hit >= 0) { notes = notes.filter((n, i) => i !== hit); eaten++ }
+        snake = [nh].concat(snake).slice(0, Math.min(12, 4 + Math.floor(eaten / 3)))
+    }
+    Timer { interval: 130; repeat: true; running: root.windowVisible && root.playing && root.snakeOn; onTriggered: root.musicTick() }
 
     // Fenêtre Spotify = scratchpad pypr « spot » (le lance aussi s'il est fermé).
     Process { id: winProc; command: ["pypr", "toggle", "spot"] }
@@ -278,6 +317,7 @@ PanelWindow {
             }
 
             ColumnLayout {
+                id: bodyCol
                 x: 22; width: parent.width - 44
                 y: sizer.bodyY + root.fh + 18 + (1 - reveal.content) * 10
                 transform: Scale { origin.x: (root.panelWidth - 44) / 2; xScale: root.onLeft ? -1 : 1 }
@@ -341,7 +381,7 @@ PanelWindow {
                 ClippingRectangle {
                     visible: root.player !== null
                     Layout.fillWidth: true
-                    Layout.preferredHeight: width
+                    Layout.preferredHeight: width - 40      // un peu moins que carré : laisse la place au serpent musical
                     radius: 18
                     color: ColorUtils.applyAlpha(Appearance.colors.fg, 0.06)
                     Text {
@@ -436,6 +476,77 @@ PanelWindow {
                     }
                 }
 
+                // Scène du serpent musical (mêmes proportions que les contributions GitHub)
+                Rectangle {
+                    visible: root.player !== null
+                    Layout.fillWidth: true
+                    implicitHeight: root.snakeOn ? stage.height + 46 : 32
+                    Behavior on implicitHeight { NumberAnimation { duration: Appearance.dur(260); easing.type: Easing.OutCubic } }
+                    clip: true
+                    radius: 14
+                    color: ColorUtils.applyAlpha(Appearance.colors.fg, 0.04)
+                    border.width: 1; border.color: ColorUtils.applyAlpha(Appearance.colors.fg, 0.07)
+                    Item {
+                        id: stage
+                        x: 12; y: 34; width: parent.width - 24
+                        readonly property real pitch: width / root.sCols
+                        height: pitch * root.sRows
+                        opacity: !root.snakeOn ? 0 : root.playing ? 1 : 0.45
+                        Behavior on opacity { NumberAnimation { duration: Appearance.dur(300) } }
+                        Repeater {                      // cases éteintes
+                            model: root.sCols * root.sRows
+                            Rectangle {
+                                required property int index
+                                x: Math.floor(index / root.sRows) * stage.pitch; y: index % root.sRows * stage.pitch
+                                width: stage.pitch - 2; height: width; radius: 2
+                                color: ColorUtils.applyAlpha(Appearance.colors.fg, 0.07)
+                            }
+                        }
+                        Repeater {                      // notes = cases allumées
+                            model: root.notes
+                            Rectangle {
+                                required property var modelData
+                                x: modelData.c * stage.pitch; y: modelData.r * stage.pitch
+                                width: stage.pitch - 2; height: width; radius: 2
+                                color: ColorUtils.applyAlpha(Appearance.colors.accent, [0.3, 0.5, 0.75, 1][modelData.l - 1])
+                                scale: 0
+                                Component.onCompleted: scale = 1
+                                Behavior on scale { NumberAnimation { duration: Appearance.dur(260); easing.type: Easing.OutBack; easing.overshoot: 2.5 } }
+                            }
+                        }
+                        Repeater {                      // serpent : tête ronde claire, queue accent (comme GitHub)
+                            model: root.snake.length
+                            Rectangle {
+                                required property int index
+                                readonly property var p: root.snake[index] || { c: 0, r: 0 }
+                                x: p.c * stage.pitch; y: p.r * stage.pitch
+                                width: stage.pitch - 2; height: width; radius: index === 0 ? width / 2 : 2
+                                color: index === 0 ? Appearance.colors.fg : Appearance.colors.accent
+                                opacity: 1 - index * 0.06
+                                Behavior on x { NumberAnimation { duration: 130 } }
+                                Behavior on y { NumberAnimation { duration: 130 } }
+                            }
+                        }
+                    }
+                    Text {
+                        x: 12; y: 9
+                        text: !root.snakeOn ? "♪ Serpent musical" : "♪ " + root.eaten + (root.eaten > 1 ? " notes mangées" : " note mangée")
+                        font.family: Appearance.font.family; font.pixelSize: 11; color: Appearance.colors.dim
+                    }
+                    // flèche : afficher / cacher le serpent (retenu dans config.toml)
+                    Rectangle {
+                        x: parent.width - width - 6; y: 4
+                        width: 24; height: 24; radius: 12
+                        color: arrowHov.hovered ? ColorUtils.applyAlpha(Appearance.colors.fg, 0.12) : "transparent"
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.snakeOn ? "󰅃" : "󰅀"
+                            font.family: Appearance.font.family; font.pixelSize: 15; color: Appearance.colors.dim
+                        }
+                        HoverHandler { id: arrowHov; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: Config.set("spotify.snake", root.snakeOn ? false : null) }
+                    }
+                }
                 Item { Layout.fillHeight: true; visible: root.player !== null }
             }
         }

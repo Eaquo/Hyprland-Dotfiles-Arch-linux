@@ -259,6 +259,7 @@ hl.window_rule({
   match = { class = "io.tangencylabs.solidcraft" },   -- pas de titre : vide ou différent à l'ouverture
   workspace = "5",
 })
+
 hl.window_rule({
   name = " Bambu",
   match = { class = "(BambuStudio|bambu-studio)" },   -- Flatpak : bambu-studio
@@ -364,6 +365,8 @@ hl.layer_rule({ match = { namespace = "quickshell:quickshell-game" }, blur = tru
 -- Panneau Spotify de Quick-Bar : il a son propre glissement depuis la droite ; sans
 -- cette règle, l'animation « slide » des layers s'y ajoute et il arrive en diagonale.
 hl.layer_rule({ match = { namespace = "quickshell:spotify" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "quickshell:github" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "quickshell:discord" }, no_anim = true })
 -- Quick-Bar : île dynamique, vignette de capture et centre audio ont leur propre animation
 hl.layer_rule({ match = { namespace = "quickshell:island" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "quickshell:shot" }, no_anim = true })

@@ -116,34 +116,14 @@ color_preview = "rainbow"
 category = "dynamic"
 
 [[modes]]
-name = "Rouge"
-description = "Couleur fixe rouge"
-command = "python3 ./script/OpenRGB_Controller.py fixed_rouge"
-icon = "\uf111"  # fa-circle
+name = "Custom"
+description = "Ta couleur et ton effet : fixe, respiration, pulsation, vague, rotation"
+command = "python3 ./script/OpenRGB_Controller.py custom"
+icon = "\uf53f"  # fa-palette
 icon_font = "Font Awesome 6 Free"
-icon_color = "color11"  # Rouge/orange
+icon_color = "color11"
 color_preview = "static"
-category = "static"
-
-[[modes]]
-name = "Vert"
-description = "Couleur fixe verte"
-command = "python3 ./script/OpenRGB_Controller.py fixed_vert"
-icon = "\uf111"  # fa-circle
-icon_font = "Font Awesome 6 Free"
-icon_color = "color14"  # Vert doré
-color_preview = "static"
-category = "static"
-
-[[modes]]
-name = "Bleu"
-description = "Couleur fixe bleue"
-command = "python3 ./script/OpenRGB_Controller.py fixed_bleu"
-icon = "\uf111"  # fa-circle
-icon_font = "Font Awesome 6 Free"
-icon_color = "color1"  # Violet/bleu
-color_preview = "static"
-category = "static"
+category = "custom"
 
 [[modes]]
 name = "OFF"

@@ -1,9 +1,8 @@
 # Fenêtres ouvertes : aller sur l'une d'elles (comme rofi -show window)
-TEMPLATE=list
+TEMPLATE=windows
 ICON="󰖯"
 PLACEHOLDER="Fenêtre…"
 NO_CUSTOM=1
-COLUMNS=2
 TABS=("󰀻|apps|apps" "󰉋|files|files" "󰆍|term|command" "󰖯|window|windows")
 
 items() {

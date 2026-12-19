@@ -14,24 +14,69 @@ import qs.core.functions
 //   hive       alvéoles hexagonales centrées, l'alvéole choisie grossit et s'illumine
 //   coverflow  rangée en perspective avec reflet au sol et halo derrière l'appli du centre
 //   dock       fiche de l'appli choisie en haut, dock à effet loupe en bas
+//   tableau    tableau de bord (dernier jeu, épinglés, lecture, fichiers, espaces, système) : AppsDash.qml
+//              [menu] pinned = ["steam", "vesktop", …] (début d'identifiant .desktop) ; =calcul ; > @ : ouvrent
+//              les menus commande, fenêtres, émoji
 T.Grid {
     id: a
     readonly property string layout: String(Config.get("menu.apps_layout", "grid"))
     showGrid: layout === "grid"
+    hints: layout === "tableau" ? "←→ choisir  ·  ctrl+P épingler  ·  ctrl+←→ déplacer  ·  entrée valider" : "←↑→↓ choisir  ·  entrée valider"
     prefW: 1720
     // colonnes : servent aussi aux flèches haut / bas du menu (pas d'une rangée)
     cols: layout === "grid" ? (menu.req.columns > 0 ? menu.req.columns : 5) : layout === "hive" ? hiveCols : 1
     rows: layout === "spotlight" ? 8 : 5
     ratio: 0.3
-    property bool horizontal: layout === "coverflow" || layout === "dock" || layout === "iris"
-    readonly property real altH: ({ spotlight: 8 * 60, iris: 600, hive: 560, coverflow: 470, dock: 470 })[layout] || 0
+    property bool horizontal: layout === "coverflow" || layout === "dock" || layout === "iris" || layout === "tableau"
+    readonly property real altH: ({ spotlight: 8 * 60, iris: 600, hive: 560, coverflow: 470, dock: 470, tableau: 640 })[layout] || 0
     contentH: layout === "grid" ? Math.min(Math.ceil(menu.items.length / cols), rows) * Math.round(Math.floor((menu.fullW - 52) / cols) * ratio) : altH
 
     // liaison : se remplit dès que Quickshell a fini de lire les .desktop
-    readonly property var apps: DesktopEntries.applications.values
+    readonly property var allApps: DesktopEntries.applications.values
         .filter(e => !e.noDisplay)
         .map(e => ({ t: e.name, sub: e.genericName || e.comment || "", icon: e.icon, entry: e }))
         .sort((x, y) => x.t.localeCompare(y.t))
+    // Tableau : les épinglés passent en tête (←→ les parcourent tant qu'on ne cherche pas)
+    readonly property var pinIds: Config.get("menu.pinned", ["steam", "dev.vencord.vesktop", "zen", "kitty", "thunar", "spotify", "blender", "windsurf"])
+    readonly property var pins: layout !== "tableau" ? [] : pinIds
+        .map(p => { const q = String(p).toLowerCase(), id = x => (x.entry.id || "").toLowerCase()
+                    // identifiant exact, puis « org.xfce.thunar » pour « thunar », puis un début d'identifiant
+                    return allApps.find(x => id(x) === q) || allApps.find(x => id(x).endsWith("." + q)) || allApps.find(x => id(x).startsWith(q)) })
+        .filter((x, i, arr) => x && arr.indexOf(x) === i).slice(0, 16)
+    readonly property var apps: pins.length ? pins.concat(allApps.filter(x => pins.indexOf(x) < 0)) : allApps
+    Connections {
+        target: a.menu
+        enabled: a.layout === "tableau"
+        function onCurChanged() { if (a.menu.query.trim() === "" && a.pins.length && a.menu.cur >= a.pins.length) a.menu.cur = a.pins.length - 1 }
+        // préfixes : > commande, @ fenêtres, : émoji (ces menus remplacent le lanceur)
+        function onQueryChanged() {
+            const m = { ">": "command", "@": "windows", ":": "emoji" }[a.menu.query]
+            if (m) Quickshell.execDetached(["setsid", "-f", Quickshell.shellDir + "/menus/run.sh", m])
+        }
+    }
+    // Épinglés : Ctrl+P / clic droit (épingler, désépingler), Ctrl+←→ (déplacer) → [menu] pinned (identifiants .desktop)
+    function savePins(list) { Config.set("menu.pinned", list.map(x => x.entry.id)) }
+    function togglePin(it) {
+        if (!it || !it.entry) return
+        const i = pins.indexOf(it)
+        if (i >= 0) savePins(pins.filter(x => x !== it))
+        else if (pins.length < 16) savePins(pins.concat([it]))     // 2 pages de 8
+    }
+    function keyHook(e) {
+        if (layout !== "tableau" || !(e.modifiers & Qt.ControlModifier)) return false
+        if (e.key === Qt.Key_P) { togglePin(a.menu.items[a.menu.cur]); return true }
+        const dir = e.key === Qt.Key_Right ? 1 : e.key === Qt.Key_Left ? -1 : 0, i = a.menu.cur, j = i + dir
+        if (!dir || a.menu.query.trim() !== "" || i >= pins.length || j < 0 || j >= pins.length) return false
+        const l = pins.slice(); l[i] = pins[j]; l[j] = pins[i]; savePins(l)
+        Qt.callLater(() => a.menu.cur = j)
+        return true
+    }
+    // Entrée sur « =calcul » : copie le résultat (appelé par Menu.accept)
+    function acceptHook() {
+        if (layout !== "tableau" || !dashL.item || !dashL.item.calc) return false
+        if (dashL.item.calcVal !== "") { Quickshell.execDetached(["wl-copy", dashL.item.calcVal]); a.menu.finish(1, "") }
+        return true
+    }
     onAppsChanged: menu.extra = apps
     Component.onCompleted: menu.extra = apps
 
@@ -128,6 +173,14 @@ T.Grid {
             Text { text: "↵  Lancer"; font.family: Appearance.font.family; font.pixelSize: 13; color: ColorUtils.applyAlpha(a.menu.glow, 0.8)
                    horizontalAlignment: hero.wide ? Text.AlignHCenter : Text.AlignLeft; width: parent.width }
         }
+    }
+
+    // ═════ Tableau : tableau de bord + recherche par-dessus ═════
+    Loader {
+        id: dashL
+        anchors.fill: parent
+        active: a.layout === "tableau"
+        sourceComponent: Component { T.AppsDash { tpl: a } }
     }
 
     // ═════ Spotlight : liste + fiche ═════

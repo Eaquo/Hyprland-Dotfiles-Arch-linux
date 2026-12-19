@@ -9,11 +9,10 @@ live() {
     [ -n "$1" ] || { ls -t "$HOME"/Downloads/* "$HOME"/Documents/* 2>/dev/null | head -40; return; }
     fd -i --max-results 80 --exclude .cache --exclude .local/share/Steam "$1" "$HOME" 2>/dev/null
 }
-MESSAGE="entrée : ouvrir avec le bon programme  ·  ctrl+entrée : ouvrir avec…"
 KEYS=("Control-Return")
 
-# dossier → Thunar · fichier → le programme par défaut de son type (xdg-mime, ~/.config/mimeapps.list)
-on_select() { if [ -d "$1" ]; then launch thunar "$1"; else open "$1"; fi; }
+# dossier → gestionnaire de fichiers par défaut · fichier → le programme de son type (Réglages › Applications par défaut)
+on_select() { open "$1"; }
 # ctrl+entrée : choisir parmi les programmes capables d'ouvrir ce type de fichier
 on_key_1() {
     local f=$1 mime ids id app

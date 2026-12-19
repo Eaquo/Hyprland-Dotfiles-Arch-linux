@@ -207,7 +207,7 @@ les fichiers qui instancient ou appellent le type, ou qui lancent le script.
 
 | Fichier | Rôle | Utilisé par |
 |---|---|---|
-| `shell.qml` (196 l.) | @ pragma UseQApplication | *(point d'entrée)* |
+| `shell.qml` (208 l.) | @ pragma UseQApplication | *(point d'entrée)* |
 
 ### `bar/`
 
@@ -215,7 +215,7 @@ les fichiers qui instancient ou appellent le type, ou qui lancent le script.
 |---|---|---|
 | `AppLauncher.qml` (26 l.) | même lanceur que Super seul (menus/scripts/apps.sh, IPC menu run apps) ; recliquer le referme | Bar |
 | `Audio.qml` (103 l.) | Rangée en barre horizontale, colonne en barre verticale ([bar] position) | Bar |
-| `Bar.qml` (174 l.) | Écran principal = le plus grand (l'ultrawide, pas le tactile) | BarModules, Minimized, Proxmox, Updates, shell |
+| `Bar.qml` (176 l.) | mode focus (services/FocusMode.qml, [focus] hide_bar) : pas de barre du tout | BarModules, FocusMode, KeybindService, Minimized, Proxmox … (+2) |
 | `BarSeparator.qml` (10 l.) |  / Bar | Bar |
 | `Bluetooth.qml` (65 l.) | Rangée en barre horizontale, colonne en barre verticale ([bar] position) | Bar, QuickSettings |
 | `Cava.qml` (188 l.) | Jaquette ronde visible dès qu'un lecteur est actif | Bar |
@@ -231,19 +231,19 @@ les fichiers qui instancient ou appellent le type, ou qui lancent le script.
 | `Proxmox.qml` (50 l.) | Mises à jour du serveur Proxmox (hôte + LXC) : scan silencieux de menus/scripts/proxmox.sh toutes | Bar |
 | `SysStats.qml` (569 l.) | CPU · RAM · températures (CPU, GPU, NVMe) · disque dans la barre | Bar, SysData |
 | `SysTray.qml` (184 l.) | Rangée en barre horizontale, colonne en barre verticale ([bar] position) | Bar |
-| `Updates.qml` (46 l.) | Rangée en barre horizontale, colonne en barre verticale ([bar] position) | Bar, GridDash, Updates, shell |
+| `Updates.qml` (46 l.) | Rangée en barre horizontale, colonne en barre verticale ([bar] position) | AppsDash, Bar, GridDash, Updates, shell |
 | `Workspaces.qml` (107 l.) | Rangée en barre horizontale, colonne en barre verticale ([bar] position) | Bar |
 
 ### `components/`
 
 | Fichier | Rôle | Utilisé par |
 |---|---|---|
-| `CachedArt.qml` (28 l.) | rend une image distante affichable sans requête HTTPS de Qt | DevicesPage, DynamicIsland, PlayerCard, SpotifyPanel |
+| `CachedArt.qml` (28 l.) | rend une image distante affichable sans requête HTTPS de Qt | AppsDash, DevicesPage, DiscordChat, DynamicIsland, GithubPanel … (+2) |
 | `ColorPicker.qml` (205 l.) | sélecteur de couleur tactile (HSV) en surimpression | WallpaperTab, WallustTab |
 | `GradientBorder.qml` (78 l.) | Contour arrondi tracé avec un dégradé 45° des couleurs wallust qui défile | Bar, EqCenter, GameModeTab, Menu, NotifCard … (+4) |
 | `MorphCard.qml` (61 l.) | carte qui s'ouvre comme les cartes de survol de la barre : | DashBattery, StatsBoard, StreamDeck |
 | `NotifCard.qml` (169 l.) | une notification, même aspect que les menus Quick-Bar (verre, arrondi relié à la barre, | NotifCenter, NotifToasts |
-| `PopupShape.qml` (207 l.) | Draws a popup background that "melts" into whichever edge(s) it's attached to | Dashboard, NotifCenter, SpotifyPanel |
+| `PopupShape.qml` (207 l.) | Draws a popup background that "melts" into whichever edge(s) it's attached to | Dashboard, DiscordPanel, GithubPanel, NotifCenter, SpotifyPanel |
 | `StatCard.qml` (98 l.) | Reusable card background. Wrap any stats panel in this for | CalendarCard, ClockCard, EqDash, ProfileCard, QuickSettings |
 | `TabSwitcher.qml` (244 l.) | Unified tab switcher — horizontal or vertical | ClockCard, Dashboard, ShellConfig |
 | `TimeInput.qml` (152 l.) | reusable HH:MM input | ClockCard |
@@ -270,24 +270,24 @@ les fichiers qui instancient ou appellent le type, ou qui lancent le script.
 | Fichier | Rôle | Utilisé par |
 |---|---|---|
 | `AppDeck.qml` (64 l. · singleton) | tuiles de l'onglet Apps (pages/apps/StreamDeck.qml), éditées dans Réglages › Apps | AppDock, AppsLauncher, AppsPage, StreamDeck |
-| `Appearance.qml` (356 l. · singleton) | ── Source des couleurs (Réglages › Couleurs, [theme] dans config.toml) ── | AltTab, AnimPage, AppDeck, AppDock, AppLauncher … (+135) |
+| `Appearance.qml` (356 l. · singleton) | ── Source des couleurs (Réglages › Couleurs, [theme] dans config.toml) ── | AltTab, AnimPage, AppDeck, AppDock, AppLauncher … (+139) |
 | `BarModules.qml` (49 l. · singleton) | catalogue des modules de la barre et disposition ([bar.layout] dans config.toml) | Bar, BarPage |
 | `ClockState.qml` (32 l. · singleton) | état des modules horloge (timer / chrono / alarmes) | ClockCard |
-| `Config.qml` (136 l. · singleton) | réglages généraux lus dans config.toml (à la racine du projet) | AltTab, AnimPage, AppDeck, Appearance, Apps … (+76) |
+| `Config.qml` (136 l. · singleton) | réglages généraux lus dans config.toml (à la racine du projet) | AltTab, AnimPage, AppDeck, Appearance, Apps … (+80) |
 | `GameBreak.qml` (131 l. · singleton) | « pause tactile » pendant un jeu | AppDock, GameBreakBar, GameModeTab, GamePage, HealthTab … (+7) |
 | `GameMode.qml` (197 l. · singleton) | bascule automatique quand un jeu tourne | GameModeTab, GamePage, Island, NotificationService, TouchPanel … (+2) |
-| `Headphones.qml` (40 l. · singleton) | écouteurs filaires branchés sur la Scarlett (le Bose, en Bluetooth, est reconnu à part) | AudioPage, EqCenter, EqDash, GameMode, GamePage |
-| `Popups.qml` (99 l. · singleton) | ── État d'ouverture par popup ───────────────────────────────────────── | AltTab, AppsPage, Audio, AudioPage, BarPage … (+33) |
-| `QuickTiles.qml` (46 l. · singleton) | tuiles des réglages rapides (pages/home/QuickSettings.qml : popup Dashboard + accueil du panneau tactile) | DashboardPage, QuickSettings |
-| `ShellState.qml` (108 l. · singleton) | État global du shell | AppsPage, Bar, Batteries, DevicesPage, GameBreak … (+18) |
+| `Headphones.qml` (42 l. · singleton) | écouteurs filaires branchés sur la Scarlett (le Bose, en Bluetooth, est reconnu à part) | AudioPage, EqCenter, EqDash, GameMode, GamePage |
+| `Popups.qml` (103 l. · singleton) | ── État d'ouverture par popup ───────────────────────────────────────── | AltTab, AppsPage, Audio, AudioPage, BarPage … (+36) |
+| `QuickTiles.qml` (52 l. · singleton) | tuiles des réglages rapides (pages/home/QuickSettings.qml : popup Dashboard + accueil du panneau tactile) | DashboardPage, QuickSettings |
+| `ShellState.qml` (108 l. · singleton) | État global du shell | AppsPage, Bar, Batteries, DevicesPage, FocusMode … (+19) |
 | `TouchTabs.qml` (50 l. · singleton) | catalogue des onglets du panneau tactile (TouchPanel.qml) et de leur état | AppsPage, TouchPage, TouchPanel |
-| `WallpaperState.qml` (222 l. · singleton) | État + config des effets wallpaper (glitch, screen shader) | Appearance, CodingMode, GridDash, LockScreen, Menu … (+15) |
+| `WallpaperState.qml` (222 l. · singleton) | État + config des effets wallpaper (glitch, screen shader) | Appearance, CodingMode, FocusMode, GridDash, LockScreen … (+16) |
 
 ### `core/functions/`
 
 | Fichier | Rôle | Utilisé par |
 |---|---|---|
-| `ColorUtils.qml` (36 l. · singleton) | Fonctions couleur : mix, transparence, applyAlpha | AltTab, AnimPage, AppDock, Apps, AppsLauncher … (+77) |
+| `ColorUtils.qml` (36 l. · singleton) | Fonctions couleur : mix, transparence, applyAlpha | AltTab, AnimPage, AppDock, Apps, AppsDash … (+80) |
 | `IconUtils.qml` (119 l. · singleton) | Populated at startup from the GTK icon theme directory | Minimized, SysTray, ThemePage |
 
 ### `menus/`
@@ -295,7 +295,7 @@ les fichiers qui instancient ou appellent le type, ou qui lancent le script.
 | Fichier | Rôle | Utilisé par |
 |---|---|---|
 | `lib.sh` (50 l.) | fonctions disponibles dans les scripts de menus (menus/scripts/*.sh). Voir README.md | run.sh |
-| `run.sh` (51 l.) | run.sh <script> [args…] — lance le menu menus/scripts/<script>.sh (appelé par `qbmenu run`) | Menu.qml, Proxmox.qml, QuickSettings.qml, Updates.qml, menus.sh … (+3) |
+| `run.sh` (51 l.) | run.sh <script> [args…] — lance le menu menus/scripts/<script>.sh (appelé par `qbmenu run`) | Apps.qml, Menu.qml, Proxmox.qml, QuickSettings.qml, Updates.qml … (+4) |
 
 ### `menus/scripts/`
 
@@ -324,11 +324,12 @@ les fichiers qui instancient ou appellent le type, ou qui lancent le script.
 
 | Fichier | Rôle | Utilisé par |
 |---|---|---|
-| `Apps.qml` (396 l.) | lanceur d'applications (les .desktop installés), comme rofi -show drun. Six dispositions | AppDeck, AppsLauncher |
+| `Apps.qml` (429 l.) | lanceur d'applications (les .desktop installés), comme rofi -show drun. Six dispositions | AppDeck, AppsDash, AppsLauncher |
+| `AppsDash.qml` (436 l.) | disposition « Tableau » du lanceur (Apps.qml, [menu] apps_layout = "tableau") | Apps |
 | `Confirm.qml` (45 l.) | une question (MESSAGE / TITLE) et des boutons (les items ; Oui / Non par défaut) | — |
 | `Emoji.qml` (31 l.) | grille dense : le premier mot de chaque ligne est affiché en grand, le reste sert à chercher | — |
 | `Files.qml` (65 l.) | liste de fichiers avec aperçu à droite (image ou début du texte) | — |
-| `Grid.qml` (137 l.) | tuiles : image (icon = chemin ou nom d'icône, recadrée) ou glyphe, libellé dessous | CalendarCard, CalendarWindow, GridDash, KanbanBoard, QuickSettings … (+1) |
+| `Grid.qml` (137 l.) | tuiles : image (icon = chemin ou nom d'icône, recadrée) ou glyphe, libellé dessous | AppsDash, CalendarCard, CalendarWindow, GridDash, KanbanBoard … (+2) |
 | `Info.qml` (79 l.) | affichage seul (aide-mémoire, raccourcis…) : « touche<TAB>description<TAB>détail », | — |
 | `Input.qml` (11 l.) | une saisie libre (recherche web, calcul…). Entrée renvoie le texte tapé ; | — |
 | `List.qml` (128 l.) | une ligne par choix. Tabulations = colonnes (largeur selon la plus longue) | — |
@@ -360,13 +361,13 @@ les fichiers qui instancient ou appellent le type, ou qui lancent le script.
 
 | Fichier | Rôle | Utilisé par |
 |---|---|---|
-| `DiscordChat.qml` (527 l.) | vue de l'onglet Discord (TouchPanel + Dashboard) | Dashboard, TouchTabs |
+| `DiscordChat.qml` (763 l.) | vue de l'onglet Discord (TouchPanel, Dashboard, panneau Discord SUPER+MAJ+D) | Dashboard, DiscordPanel, TouchTabs |
 
 ### `pages/eq/`
 
 | Fichier | Rôle | Utilisé par |
 |---|---|---|
-| `EqDash.qml` (994 l.) | page Equalizer du dashboard, en 3 blocs : | Dashboard, EqCenter, TouchPanel, TouchTabs |
+| `EqDash.qml` (1032 l.) | page Equalizer du dashboard, en 3 blocs : | Dashboard, EqCenter, TouchPanel, TouchTabs |
 
 ### `pages/files/`
 
@@ -378,7 +379,7 @@ les fichiers qui instancient ou appellent le type, ou qui lancent le script.
 
 | Fichier | Rôle | Utilisé par |
 |---|---|---|
-| `GameModeTab.qml` (824 l.) | page « Game » du TouchPanel, façon HUD : fond = bannière du jeu floutée | TouchTabs |
+| `GameModeTab.qml` (992 l.) | page « Game » du TouchPanel, façon HUD : fond = bannière du jeu floutée | TouchTabs |
 
 ### `pages/games/`
 
@@ -407,7 +408,7 @@ les fichiers qui instancient ou appellent le type, ou qui lancent le script.
 | `DashHome.qml` (116 l.) | Dashboard Home tab — layout only | Dashboard |
 | `PlayerCard.qml` (535 l.) | ── Source allowlist ────────────────────────────────────────────────────── | CavaService, DashHome, GridDash, TouchHome |
 | `ProfileCard.qml` (145 l.) | Profile card — circular avatar, username, window manager, uptime | DashHome, GridDash, TouchHome |
-| `QuickSettings.qml` (1174 l.) | Right column — brightness slider + scrollable quick-settings grid | DashHome, GridDash, QuickTiles, ShellState, TouchHome |
+| `QuickSettings.qml` (1245 l.) | Right column — brightness slider + scrollable quick-settings grid | DashHome, GridDash, QuickTiles, ShellState, TouchHome |
 | `TouchHome.qml` (93 l.) | variante tactile (ultra-large) de la page Home du Dashboard | TouchTabs |
 
 ### `pages/kanban/`
@@ -426,7 +427,7 @@ les fichiers qui instancient ou appellent le type, ou qui lancent le script.
 
 | Fichier | Rôle | Utilisé par |
 |---|---|---|
-| `RgbTab.qml` (357 l.) | onglet RGB (OpenRGB), consolidé depuis l'ancien rgb-launcher | TouchTabs |
+| `RgbTab.qml` (538 l.) | onglet RGB (OpenRGB), consolidé depuis l'ancien rgb-launcher | TouchTabs |
 
 ### `pages/settings/`
 
@@ -456,7 +457,7 @@ les fichiers qui instancient ou appellent le type, ou qui lancent le script.
 | `SetCard.qml` (55 l.) | section d'une page de réglages : titre en petites capitales + lignes | AnimPage, AppsPage, AudioPage, BarPage, CapturePage … (+18) |
 | `SetDropdown.qml` (77 l.) | liste déroulante : options = [[valeur, libellé], …], current = valeur active, busy = « … » à droite | ColorsPage, SessionPage, WallPage, WallpaperTab |
 | `SetInput.qml` (33 l.) | champ texte ; `committed(text)` quand on valide (Entrée) ou quitte le champ | AppsPage, CapturePage, ColorsPage, DevicesPage, FontsPage … (+4) |
-| `SetOrderList.qml` (66 l.) | liste d'éléments à réordonner (flèches) et activer (interrupteur) | BarPage, DashboardPage, TouchPage |
+| `SetOrderList.qml` (99 l.) | liste d'éléments à réordonner (glisser-déposer ou flèches) et activer (interrupteur) | BarPage, DashboardPage, TouchPage |
 | `SetRow.qml` (41 l.) | une ligne de réglage : titre + description à gauche, commande à droite | AnimPage, AppsPage, AudioPage, BarPage, CapturePage … (+16) |
 | `SetSeg.qml` (31 l.) | choix exclusif : options = [[valeur, libellé], …], current = valeur active | AnimPage, AppsPage, BarPage, CapturePage, ColorsPage … (+8) |
 | `SetSlider.qml` (52 l.) | curseur avec valeur affichée ; `moved(v)` à chaque déplacement (valeur arrondie au pas) | AppsPage, BarPage, CapturePage, ColorsPage, DashboardPage … (+9) |
@@ -506,13 +507,15 @@ les fichiers qui instancient ou appellent le type, ou qui lancent le script.
 | `AltTab.qml` (292 l.) | changer de fenêtre (ALT+Tab · ALT+MAJ+Tab · relâcher Alt = y aller) | shell |
 | `CalendarWindow.qml` (333 l.) | ── State ───────────────────────────────────────────────── | shell |
 | `Dashboard.qml` (265 l.) | PanelWindow required for TextInput keyboard focus on Wayland | DashboardPage, TabSwitcher, TouchHome, WallustTab, shell |
+| `DiscordPanel.qml` (312 l.) | Discord à gauche de l'écran principal (SUPER+MAJ+D), même animation que DiscordPanel/SpotifyPanel | shell |
 | `DynamicIsland.qml` (93 l.) | la pastille de services/Island.qml, par-dessus le centre de la barre de l'écran principal | Island, shell |
 | `EqCenter.qml` (232 l.) | centre audio flottant au milieu de l'écran principal (clic droit sur le volume ou le micro de la | Audio, shell |
 | `EqPopup.qml` (419 l.) | ── State ───────────────────────────────────────────────── | shell |
 | `GameBreakBar.qml` (137 l.) | pastille flottante affichée sur le Xeneon pendant une pause jeu | GameBreak, shell |
+| `GithubPanel.qml` (617 l.) | profil GitHub du compte connecté à `gh` (connexion auto, sinon bouton « Se connecter »), | shell |
 | `LockScreen.qml` (292 l.) | verrouillage de session Quick-Bar (ext-session-lock : si Quick-Bar plante, la session | shell |
 | `MediaPlayerPopup.qml` (393 l.) | Hotspot zone du bouton EQ dans la barre → switch vers EQ popup | shell |
-| `Menu.qml` (879 l.) | le cadre des menus Quick-Bar (remplace rofi). Voir menus/README.md | List, shell |
+| `Menu.qml` (844 l.) | le cadre des menus Quick-Bar (remplace rofi). Voir menus/README.md | Apps, List, shell |
 | `NotifCenter.qml` (389 l.) | l'historique des notifications (SUPER+MAJ+N, clic sur le module de la barre), dans | NotifCard, NotificationService, shell |
 | `NotifToasts.qml` (102 l.) | les notifications qui apparaissent (NotificationService.toasts), dans un coin | NotifCard, NotificationService, shell |
 | `Overview.qml` (591 l.) | vue d'ensemble des espaces de l'écran principal (SUPER+A, `qs ipc call overview toggle`) | shell |
@@ -524,9 +527,9 @@ les fichiers qui instancient ou appellent le type, ou qui lancent le script.
 | `SessionPanel.qml` (364 l.) | verrouiller, veille, déconnexion, redémarrer, éteindre, BIOS | PowerButtons, SessionPage, shell |
 | `SettingsPanel.qml` (380 l.) | fenêtre Réglages, au centre de l'écran principal | shell |
 | `ShotThumb.qml` (94 l.) | vignette de la dernière capture (services/Shots.qml), en bas à droite de l'écran principal : | Shots, shell |
-| `SpotifyPanel.qml` (510 l.) | panneau Spotify qui sort du bord DROIT de l'écran principal, | shell |
+| `SpotifyPanel.qml` (621 l.) | panneau Spotify qui sort du bord DROIT de l'écran principal, | DiscordPanel, shell |
 | `SysTrayPopup.qml` (340 l.) | Uniquement sur l'écran où le clic a eu lieu (sinon le menu s'ouvre partout) | shell |
-| `TouchPanel.qml` (749 l.) | panneau plein écran sur le tactile Corsair Xeneon Edge | AnimPage, GameBreak, ShellState, TouchTabs, shell |
+| `TouchPanel.qml` (817 l.) | panneau plein écran sur le tactile Corsair Xeneon Edge | AnimPage, GameBreak, ShellState, TouchTabs, shell |
 | `WallpaperCinema.qml` (340 l.) | sélecteur « Cinéma » (ALT+W, `qs ipc call wallcinema toggle`) | shell |
 | `WallpaperPicker.qml` (406 l.) | sélecteur de fond d'écran au clavier (SUPER+W, ALT+W = vidéos), | shell |
 | `WindowMode.qml` (326 l.) | mode fenêtres plein écran (façon Defi), affiché tant que le submap Hyprland « fenetres » est actif | shell |
@@ -542,13 +545,14 @@ les fichiers qui instancient ou appellent le type, ou qui lancent le script.
 | Fichier | Rôle | Utilisé par |
 |---|---|---|
 | `amethyst-theme.py` (84 l.) | Thème « Quick-Bar » pour Amethyst Mod Manager, calculé depuis la palette active (wallust ou matugen, | Appearance.qml |
+| `dash.py` (165 l.) | — | AppsDash.qml |
 | `desktop_apps.py` (46 l.) | — | AppsPage.qml |
 
 ### `scripts/audio/`
 
 | Fichier | Rôle | Utilisé par |
 |---|---|---|
-| `eq_control.py` (95 l.) | — | AudioPage.qml, EqCenter.qml, EqDash.qml, EqPopup.qml, GameMode.qml … (+2) |
+| `eq_control.py` (102 l.) | EasyEffects 8 n'écrit easyeffectsrc qu'à sa fermeture → on lui demande directement ; le fichier en secours | AudioPage.qml, EqCenter.qml, EqDash.qml, EqPopup.qml, GameMode.qml … (+2) |
 
 ### `scripts/config/`
 
@@ -567,15 +571,21 @@ les fichiers qui instancient ou appellent le type, ou qui lancent le script.
 
 | Fichier | Rôle | Utilisé par |
 |---|---|---|
-| `discord_bridge.py` (375 l.) | Endpoint download de bot.js (LXC 107) | DiscordService.qml |
+| `discord_bridge.py` (432 l.) | Endpoint download de bot.js (LXC 107) | DiscordService.qml |
 
 ### `scripts/game/`
 
 | Fichier | Rôle | Utilisé par |
 |---|---|---|
-| `game_art.sh` (88 l.) | Visuels d'un jeu Steam pour la page Game (GameMode.qml) | GameMode.qml |
+| `game_art.sh` (93 l.) | Visuels d'un jeu Steam pour la page Game (GameMode.qml) | GameMode.qml, dash.py |
 | `game_sessions.py` (62 l.) | — | GameMode.qml |
 | `mangohud_tail.sh` (8 l.) | FPS et temps de trame de la dernière ligne du journal MangoHud en cours | GameModeTab.qml |
+
+### `scripts/github/`
+
+| Fichier | Rôle | Utilisé par |
+|---|---|---|
+| `github.sh` (23 l.) | github.sh [année/0] [--force] — profil GitHub de l'utilisateur connecté à `gh`, en JSON (panneau GitHub, CTRL+SUPER+G) | GithubPanel.qml |
 
 ### `scripts/health/`
 
@@ -602,7 +612,7 @@ les fichiers qui instancient ou appellent le type, ou qui lancent le script.
 
 | Fichier | Rôle | Utilisé par |
 |---|---|---|
-| `OpenRGB_Controller.py` (1446 l.) | La zone peut refuser un resize (ex: D_LED Gigabyte figé à 1 LED) | OpenRGB_Controller_Watch.py, launch_rgb_mode.sh, rgb_watch.sh |
+| `OpenRGB_Controller.py` (1481 l.) | La zone peut refuser un resize (ex: D_LED Gigabyte figé à 1 LED) | OpenRGB_Controller_Watch.py, RgbTab.qml, launch_rgb_mode.sh, rgb_watch.sh |
 | `OpenRGB_Controller_Watch.py` (117 l.) | — | rgb_watch.sh |
 | `OpenWal.py` (413 l.) | Configuration multi-ports | launch_rgb_mode.sh, rgb_watch.sh |
 | `set_fixed_color.py` (98 l.) | — | — |
@@ -611,13 +621,14 @@ les fichiers qui instancient ou appellent le type, ou qui lancent le script.
 
 | Fichier | Rôle | Utilisé par |
 |---|---|---|
-| `coding-mode.sh` (107 l.) | coding-mode.sh on <palette> <température K / 0> / off — mode Coding (tuile des réglages rapides, | CodingMode.qml, wall-effect.sh |
+| `coding-mode.sh` (85 l.) | coding-mode.sh on <palette> <température K / 0> / off — mode Coding (tuile des réglages rapides, | CodingMode.qml, opacity.sh, wall-effect.sh |
 | `deps.py` (221 l.) | — | DepsPage.qml |
 | `device-photos.py` (111 l.) | Photos des périphériques pour la page Devices du dashboard. Pour chaque modèle de assets/devices/devices.json | Batteries.qml, DevicesPage.qml |
 | `fonts.py` (25 l.) | — | FontsPage.qml |
 | `icon_themes.py` (133 l.) | Icônes de l'aperçu : dossier, maison, terminal, navigateur, réglages, musique, image, Steam | ThemePage.qml |
 | `keyboard-info.py` (63 l.) | Clavier principal pour la page Devices : `hyprctl devices -j` (disposition active, Verr. Maj, Verr. Num) et | Batteries.qml |
 | `logout.sh` (25 l.) | déconnexion (menu de session panels/SessionPanel.qml, tuile « Quitter » de la page Grid) | GridDash.qml, SessionPanel.qml |
+| `opacity.sh` (47 l.) | opacity.sh opaque / restore — transparence des fenêtres coupée / rétablie (tuile « Transparence » des réglages | QuickSettings.qml, coding-mode.sh |
 | `sysstats.py` (261 l.) | Intervalles (s) : argv[1] au repos, argv[2] pendant le survol — [refresh] stats dans config.toml | SysData.qml, SysStats.qml |
 | `vader5-battery.py` (57 l.) | Batterie de la manette Flydigi Vader 5 Pro (dongle 37d7:2401 ou filaire), lue sur son interface HID | Batteries.qml |
 | `wall-effect.sh` (43 l.) | wall-effect.sh <effet> — effet ImageMagick sur le fond d'écran (remplace UserScripts/WallpaperEffects.sh, qui passait | WallpaperState.qml, coding-mode.sh |
@@ -635,19 +646,20 @@ les fichiers qui instancient ou appellent le type, ou qui lancent le script.
 | Fichier | Rôle | Utilisé par |
 |---|---|---|
 | `Batteries.qml` (219 l. · singleton) | appareils sur batterie vus par UPower (souris Logitech via hidpp, casques Bluetooth…), | DashBattery, DevicesPage, GameModeTab, GridDash, NotifCard … (+2) |
-| `CavaService.qml` (56 l. · singleton) | Single cava process shared by CenterContent and PlayerCard | EqDash, GridDash, PlayerCard |
+| `CavaService.qml` (56 l. · singleton) | Single cava process shared by CenterContent and PlayerCard | AppsDash, EqDash, GridDash, PlayerCard, SpotifyPanel |
 | `CodingMode.qml` (64 l. · singleton) | mode Coding du soir (tuile des réglages rapides) : un thème wallust fixe et reposant pour tout le | QuickSettings, shell |
-| `DiscordService.qml` (128 l. · singleton) | pont vers le serveur Discord via scripts/discord/discord_bridge.py | DiscordChat |
+| `DiscordService.qml` (179 l. · singleton) | pont vers le serveur Discord via scripts/discord/discord_bridge.py | DiscordChat, DiscordPanel |
+| `FocusMode.qml` (62 l. · singleton) | mode concentration (tuile « Focus » des réglages rapides, SUPER+F2 / IPC focus-toggle) | Bar, QuickSettings |
 | `Health.qml` (116 l. · singleton) | bilan de santé de ce dont Quick-Bar dépend (OpenRGB, EasyEffects, | HealthPage, HealthTab, TouchPanel |
-| `Island.qml` (73 l. · singleton) | île dynamique (panels/DynamicIsland.qml) : une pastille au centre de la barre qui s'agrandit quelques | Batteries, DynamicIsland, Shots, shell |
+| `Island.qml` (73 l. · singleton) | île dynamique (panels/DynamicIsland.qml) : une pastille au centre de la barre qui s'agrandit quelques | Batteries, DynamicIsland, FocusMode, Shots, shell |
 | `KeybindService.qml` (408 l. · singleton) | Raccourcis propres à Quick-Bar : générés dans Quick-Bar/hypr/, chargés par une ligne de | KeybindsPage, Minimize |
 | `Minimize.qml` (48 l. · singleton) | remplace niflveil : la fenêtre active part dans l'espace caché special:minimized, | Minimized, shell |
 | `Mixer.qml` (74 l. · singleton) | accès unique à l'audio PipeWire pour toutes les pages (Mixer, Game, | Audio, EqCenter, EqDash, GameModeTab, MixerTab … (+1) |
-| `NotificationService.qml` (82 l. · singleton) | le démon de notifications de Quick-Bar (remplace swaync) | GridDash, Island, NotifCard, NotifCenter, NotifToasts … (+2) |
+| `NotificationService.qml` (100 l. · singleton) | le démon de notifications de Quick-Bar (remplace swaync) | GridDash, Island, NotifCard, NotifCenter, NotifToasts … (+2) |
 | `ScreenRecService.qml` (441 l. · singleton) | owns all screen recording state | CapturePage, GameModeTab, QuickSettings |
 | `Shots.qml` (33 l. · singleton) | nouvelle capture d'écran → vignette flottante (panels/ShotThumb.qml). Surveille les dossiers de | Island, ShotThumb, shell |
-| `SysData.qml` (106 l. · singleton) | stats système partagées : un seul démon (scripts/system/sysstats.py) pour la | Batteries, CpuCard, CpuTempCard, DiskCard, GameModeTab … (+9) |
-| `Updates.qml` (48 l. · singleton) | paquets à mettre à jour, partagés par la barre (bar/Updates.qml), la grille du tactile | Bar, GridDash, Updates, shell |
+| `SysData.qml` (106 l. · singleton) | stats système partagées : un seul démon (scripts/system/sysstats.py) pour la | AppsDash, Batteries, CpuCard, CpuTempCard, DiskCard … (+10) |
+| `Updates.qml` (48 l. · singleton) | paquets à mettre à jour, partagés par la barre (bar/Updates.qml), la grille du tactile | AppsDash, Bar, GridDash, Updates, shell |
 | `WallpaperService.qml` (133 l. · singleton) | ============================================================ | — |
 | `XeneonSend.qml` (71 l. · singleton) | SUPER+O (IPC « xeneon toggle ») : envoie la fenêtre active en plein écran sur l'écran tactile | Popups, shell |
 

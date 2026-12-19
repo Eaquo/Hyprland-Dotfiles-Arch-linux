@@ -22,7 +22,7 @@ ColumnLayout {
         ["",          "Comme l'écran de session"],
         ["matrix",    "Matrix"], ["cyber", "Netrunner"], ["jarvis", "Jarvis"], ["minimal", "Minimal (palette)"],
         ["card",      "Carte"], ["cyberpunk", "Cyberpunk 2077"], ["synthwave", "Synthwave"], ["amber", "Ambre"],
-        ["holo",      "Hologramme"], ["glass", "Verre"]
+        ["holo",      "Hologramme"], ["glass", "Verre"], ["quickbar", "Quick-Bar"]
     ]
     readonly property string sessionStyle: String(Config.get("session.style", "matrix"))
 

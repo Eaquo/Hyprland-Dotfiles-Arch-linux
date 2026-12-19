@@ -8,7 +8,7 @@
 -- template = "templates/hyprland-colors.lua"
 -- target   = "~/.config/hypr/wallust/colors.lua"
 --
--- NOTE : wallust génère #020203 au format #RRGGBB
+-- NOTE : wallust génère #010102 au format #RRGGBB
 -- On expose deux versions :
 --   c.color0     → "rgb(RRGGBB)"  pour les bordures / couleurs Hyprland
 --   c.color0_hex → "#RRGGBB"      pour les plugins qui veulent du hex brut
@@ -18,24 +18,24 @@ local function rgba(hex)
 end
 
 local hex = {
-    color0     = "#020203",
-    color1     = "#4A4C57",
-    color2     = "#4E5D4D",
-    color3     = "#62508B",
-    color4     = "#8F5D47",
-    color5     = "#5A778D",
-    color6     = "#4B8447",
-    color7     = "#EDE6CA",
-    color8     = "#1D1D1D",
-    color9     = "#565B6D",
-    color10    = "#5E795C",
-    color11    = "#8262CA",
-    color12    = "#C65B2A",
-    color13    = "#4A8CBF",
-    color14    = "#4FC648",
-    color15    = "#EDE6CA",
-    background = "#020203",
-    foreground = "#EDE6CA",
+    color0     = "#010102",
+    color1     = "#611915",
+    color2     = "#134E5F",
+    color3     = "#632816",
+    color4     = "#571A1A",
+    color5     = "#14575E",
+    color6     = "#145C49",
+    color7     = "#629B88",
+    color8     = "#346D5B",
+    color9     = "#801E19",
+    color10    = "#15667D",
+    color11    = "#843419",
+    color12    = "#6E2121",
+    color13    = "#16707A",
+    color14    = "#16775D",
+    color15    = "#A8C5BB",
+    background = "#010102",
+    foreground = "#7BB5A1",
 }
 
 return {

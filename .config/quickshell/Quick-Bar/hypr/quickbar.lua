@@ -23,8 +23,9 @@ end)
 
 -- Panneaux
 hl.bind("SUPER + F1", hl.dsp.exec_cmd(qb .. "settings toggle"), { description = "Réglages" })
-hl.bind("SUPER + SHIFT + D", hl.dsp.exec_cmd(qb .. "dashboard-home toggle"), { description = "Dashboard" })
+hl.bind("SUPER + SHIFT + D", hl.dsp.exec_cmd(qb .. "discord toggle"), { description = "Panneau Discord (Vesktop)" })
 hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd(qb .. "spotify toggle"), { description = "Panneau Spotify" })
+hl.bind("SUPER + CTRL + G", hl.dsp.exec_cmd(qb .. "github toggle"), { description = "Panneau GitHub" })
 hl.bind("SUPER + A", hl.dsp.exec_cmd(qb .. "overview toggle"), { description = "Vue d'ensemble des espaces" })
 hl.bind("SUPER + SHIFT + N", hl.dsp.exec_cmd(qb .. "notifications toggle"), { description = "Centre de notifications" })
 hl.bind("SUPER + ALT + N", hl.dsp.exec_cmd(qb .. "notifications dnd"), { description = "Couper / rétablir les notifications" })

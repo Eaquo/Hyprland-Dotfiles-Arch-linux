@@ -30,8 +30,9 @@ QtObject {
     // id → { mods, key, label, group, target (IpcHandler), fn (fonction appelée, « toggle » par défaut) }
     readonly property var _defaults: ({
         "settings":         { mods: "SUPER",       key: "F1",     label: "Réglages",                     group: "Panneaux",       target: "settings" },
-        "dashboard-home":   { mods: "SUPER + SHIFT", key: "D",      label: "Dashboard",                    group: "Panneaux",       target: "dashboard-home" },
+        "discord":          { mods: "SUPER + SHIFT", key: "D",      label: "Panneau Discord (Vesktop)",    group: "Panneaux",       target: "discord" },
         "spotify":          { mods: "SUPER + SHIFT", key: "S",    label: "Panneau Spotify",              group: "Panneaux",       target: "spotify" },
+        "github":           { mods: "SUPER + CTRL", key: "G",     label: "Panneau GitHub",               group: "Panneaux",       target: "github" },
         "overview":         { mods: "SUPER",       key: "A",      label: "Vue d'ensemble des espaces",   group: "Panneaux",       target: "overview" },
         "apps":             { mods: "SUPER",       key: "SUPER_L", label: "Lanceur d'applications (Super seul)", group: "Menus", target: "menu", fn: "run apps", release: true },
         "game-scripts":     { mods: "SUPER + SHIFT", key: "G",    label: "Scripts de jeux",              group: "Menus",          target: "menu", fn: "run game-scripts" },

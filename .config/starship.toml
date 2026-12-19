@@ -8,38 +8,38 @@ scan_timeout = 200
 command_timeout = 500
 
 format = """
-[╭─](#4A8CBF)\
+[╭─](#16707A)\
 $username$hostname$directory\
 $git_branch$git_state$git_status\
 $python$rust$nodejs$package$container$nix_shell\
 $memory_usage$sudo$jobs$cmd_duration$status
-[╰─](#4A8CBF)$character"""
+[╰─](#16707A)$character"""
 
 # ╭─florian@ArchHypr in <dossier>
 [username]
 show_always = true
 format = "[$user]($style)@"
-style_user = "#4A8CBF"
-style_root = "bold #8262CA"
+style_user = "#16707A"
+style_root = "bold #843419"
 
 [hostname]
 ssh_only = false
 format = "[$hostname]($style) in "
-style = "#C65B2A"
+style = "#6E2121"
 trim_at = "-"
 
 [directory]
-style = "bold #4A8CBF"
+style = "bold #16707A"
 truncate_to_repo = true
 truncation_length = 0
 truncation_symbol = "repo: "
 read_only = " 󰌾"
-read_only_style = "#8262CA"
+read_only_style = "#843419"
 
 [git_branch]
 symbol = " "
 format = "on [$symbol$branch]($style) "
-style = "bold #C65B2A"
+style = "bold #6E2121"
 
 [git_status]
 format = '([\[$all_status$ahead_behind\]]($style) )'
@@ -47,7 +47,7 @@ ahead = "⇡${count}"
 behind = "⇣${count}"
 diverged = "⇕⇡${ahead_count}⇣${behind_count}"
 deleted = "x"
-style = "#EDE6CA"
+style = "#629B88"
 
 # +/- lignes du dépôt : retiré (module le plus lent, 10 ms, et des milliers de lignes dans les gros dépôts) ;
 # git_status dit déjà ce qui a changé
@@ -58,7 +58,7 @@ disabled = true
 [cmd_duration]
 min_time = 2000
 format = "took [$duration]($style) "
-style = "#8262CA"
+style = "#843419"
 show_notifications = false
 
 [status]
@@ -67,28 +67,28 @@ format = '[\[$symbol$common_meaning$signal_name$maybe_int\]]($style) '
 map_symbol = true
 pipestatus = true
 symbol = "✗ "
-style = "bold #8262CA"
+style = "bold #843419"
 
 [character]
-success_symbol = "[](bold #4A8CBF)"   # logo Hyprland
-error_symbol = "[](bold #8262CA)"     # logo en accent : la commande a échoué
-vimcmd_symbol = "[❮](bold #C65B2A)"
+success_symbol = "[](bold #16707A)"   # logo Hyprland
+error_symbol = "[](bold #843419)"     # logo en accent : la commande a échoué
+vimcmd_symbol = "[❮](bold #6E2121)"
 
 [jobs]
 symbol = "󰜎 "
-style = "#C65B2A"
+style = "#6E2121"
 
 [sudo]
 disabled = false
 symbol = "󰌋 "
-style = "#8262CA"
+style = "#843419"
 
 [memory_usage]
 disabled = false
 threshold = 75
 format = "via $symbol[${ram_pct}]($style) "
 symbol = "󰍛 "
-style = "#8262CA"
+style = "#843419"
 
 [container]
 format = '[$symbol \[$name\]]($style) '
@@ -97,7 +97,7 @@ symbol = "⬢"
 [rust]
 symbol = " "
 format = "via [$symbol($version )]($style)"
-style = "#8262CA"
+style = "#843419"
 
 [nodejs]
 symbol = " "

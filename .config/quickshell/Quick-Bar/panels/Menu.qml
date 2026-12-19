@@ -158,6 +158,7 @@ PanelWindow {
         closeT.restart()
     }
     function accept(custom) {
+        if (view.item && view.item.acceptHook && view.item.acceptHook()) return     // ex. Apps « Tableau » : =calcul
         const typed = !req.noCustom && query !== ""
         if (custom || tpl === "input" && !req.live || !items.length) { if (typed || tpl === "input") finish(0, query); return }
         choose(cur)
@@ -260,14 +261,29 @@ PanelWindow {
         { key: "synthwave", name: "Synthwave",       anim: "minimal", glow: "#ff3fd8", opp: "#00e5ff", bg: "#1a0b2e", fx: "grid" },
         { key: "amber",     name: "Terminal ambre",  anim: "matrix",  glow: "#ffb000", opp: "#ff6a00", bg: "#120a02", fx: "scan" },
         { key: "holo",      name: "Hologramme",      anim: "jarvis",  glow: "#62d8ff", opp: "#b4f4ff", bg: "#04121c", bgAlpha: 0.84, fx: "scan" },
-        { key: "glass",     name: "Verre",           anim: "minimal", bg: "#1b2232", bgAlpha: 0.55, fx: "sheen" }
+        { key: "glass",     name: "Verre",           anim: "minimal", bg: "#1b2232", bgAlpha: 0.55, fx: "sheen" },
+        { key: "quickbar",  name: "Quick-Bar",       anim: "minimal", bgAlpha: 1 }      // fond plein de la palette, comme les panneaux
     ]
     readonly property string themeKey: String(Config.get("menu.style", Config.get("session.style", "matrix")))
     readonly property var theme: themes.find(t => t.key === themeKey) || themes[0]
     readonly property string style: theme.anim
     readonly property color cardBg: theme.bg ? theme.bg : Appearance.colors.bg
-    property bool themeMenu: false
-    function pickTheme(k) { themeMenu = false; Config.set("menu.style", k); swapAnim.restart() }
+    // Tiroir de l'en-tête (thème + disposition des applis) : s'étire au clic, se replie seul après 3 s sans action
+    property bool drawer: false
+    Timer { id: drawerT; interval: 3000; onTriggered: root.drawer = false }
+    function openDrawer() { drawer = true; drawerT.restart() }
+    readonly property var layouts: [["grid", "Grille", "󰕰"], ["spotlight", "Spotlight", "󰍉"], ["iris", "Orbite", "󰄰"],
+                                    ["hive", "Ruche", "󰋘"], ["coverflow", "Coverflow", "󰯉"], ["dock", "Dock", "󰍹"],
+                                    ["tableau", "Tableau", "󰕮"]]
+    readonly property var layout: layouts.find(l => l[0] === String(Config.get("menu.apps_layout", "grid"))) || layouts[0]
+    function cycleTheme(d) {
+        const l = themes.filter(t => !t.hidden), i = Math.max(0, l.findIndex(t => t.key === theme.key))
+        Config.set("menu.style", l[(i + d + l.length) % l.length].key); swapAnim.restart(); drawerT.restart()
+    }
+    function cycleLayout(d) {
+        const i = layouts.indexOf(layout), k = layouts[(i + d + layouts.length) % layouts.length][0]
+        Config.set("menu.apps_layout", k === "grid" ? null : k); swapAnim.restart(); drawerT.restart()
+    }
     // vitesse propre aux menus ([menu] speed : 0 instantané, 0.4 rapide (défaut), 1 animation complète)
     readonly property real menuSpeed: Math.max(0, Math.min(1, Number(Config.get("menu.speed", 0.4))))
     function md(ms) { return Math.round(Appearance.dur(ms) * menuSpeed) }
@@ -526,7 +542,7 @@ PanelWindow {
                     Rectangle {
                         id: pill
                         x: 12; anchors.verticalCenter: parent.verticalCenter
-                        width: (root.tabs.length ? parent.width * 0.5 : parent.width - 70) - 12; height: 48; radius: root.rad(height)
+                        width: (root.tabs.length ? parent.width * 0.5 : parent.width - 12 - 34 - 8 - 48 - 8) - 12; height: 48; radius: Math.max(16, root.rad(height))   // place pour le tiroir replié + × ; toujours arrondie
                         gradient: Gradient {
                             GradientStop { position: 0.0; color: ColorUtils.applyAlpha(Qt.lighter(root.glow, 1.18), 0.95) }
                             GradientStop { position: 1.0; color: ColorUtils.applyAlpha(Qt.darker(root.glow, 1.12), 0.92) }
@@ -544,7 +560,7 @@ PanelWindow {
                         }
                         TextInput {
                             id: field
-                            anchors { left: pLead.right; leftMargin: 12; right: cnt.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                            anchors { left: pLead.right; leftMargin: 12; right: clearB.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                             visible: root.hasSearch
                             font.family: Appearance.font.family; font.pixelSize: 16
                             color: Appearance.textOn(root.glow); selectionColor: Appearance.colors.bg; selectedTextColor: Appearance.colors.fg
@@ -554,6 +570,23 @@ PanelWindow {
                             Keys.onPressed: (e) => root.key(e)
                             Text { visible: field.text === ""; text: root.req.placeholder || (root.tpl === "input" ? "Écrire…" : "Search")
                                    font: field.font; color: ColorUtils.applyAlpha(Appearance.textOn(root.glow), 0.6) }
+                        }
+                        // croix : efface la recherche (visible dès qu'on a tapé)
+                        Rectangle {
+                            id: clearB
+                            readonly property bool on: root.hasSearch && field.text !== ""
+                            anchors.right: cnt.visible ? cnt.left : parent.right; anchors.rightMargin: cnt.visible ? 10 : 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: on ? 30 : 0; height: 30; radius: 15
+                            opacity: on ? 1 : 0; scale: on ? 1 : 0.6
+                            Behavior on width { NumberAnimation { duration: root.md(160); easing.type: Easing.OutCubic } }
+                            Behavior on opacity { NumberAnimation { duration: root.md(140) } }
+                            Behavior on scale { NumberAnimation { duration: root.md(180); easing.type: Easing.OutBack } }
+                            color: ColorUtils.applyAlpha(Appearance.textOn(root.glow), clrMa.containsMouse ? 0.25 : 0.12)
+                            Text { anchors.centerIn: parent; text: "󰅖"; font.family: Appearance.font.family; font.pixelSize: 15
+                                   color: Appearance.textOn(root.glow) }
+                            MouseArea { id: clrMa; anchors.fill: parent; enabled: clearB.on; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                        onClicked: { field.text = ""; field.forceActiveFocus() } }
                         }
                         Text {
                             id: cnt
@@ -585,20 +618,45 @@ PanelWindow {
                             }
                         }
                     }
-                    Rectangle {                  // thème du menu : ouvre la liste déroulante
+                    Rectangle {                  // tiroir : thème (et disposition dans Apps), replié = une pastille discrète
                         id: themeB
                         anchors.right: closeB.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
-                        width: thRow.implicitWidth + 26; height: 48; radius: root.rad(height)
-                        color: root.themeMenu ? ColorUtils.applyAlpha(root.glow, 0.88)
-                             : thMa.containsMouse ? ColorUtils.applyAlpha(Appearance.colors.bg, 0.7) : ColorUtils.applyAlpha(Appearance.colors.bg, 0.45)
+                        width: root.drawer ? drRow.implicitWidth + 16 : 48; height: 48; radius: root.rad(height)
+                        Behavior on width { NumberAnimation { duration: root.md(260); easing.type: Easing.OutCubic } }
+                        clip: true
+                        z: 5            // déplié, il passe par-dessus la recherche (menus sans onglets)
+                        color: root.drawer ? ColorUtils.applyAlpha(root.cardBg, 0.97)
+                             : drHov.hovered ? ColorUtils.applyAlpha(Appearance.colors.bg, 0.7) : ColorUtils.applyAlpha(Appearance.colors.bg, 0.45)
+                        border.width: root.drawer ? 1 : 0; border.color: ColorUtils.applyAlpha(root.glow, 0.5)
                         Behavior on color { ColorAnimation { duration: root.md(180) } }
-                        Row { id: thRow; anchors.centerIn: parent; spacing: 8
-                              Text { text: "󰏘"; font.family: Appearance.font.family; font.pixelSize: 17
-                                     color: root.themeMenu ? Appearance.textOn(root.glow) : root.glow }
-                              Text { text: root.theme.name + "  " + (root.themeMenu ? "▴" : "▾"); font.family: Appearance.font.family
-                                     font.pixelSize: 14; font.weight: Font.DemiBold; color: root.themeMenu ? Appearance.textOn(root.glow) : Appearance.colors.fg } }
-                        MouseArea { id: thMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.themeMenu = !root.themeMenu }
+                        HoverHandler { id: drHov; onHoveredChanged: if (root.drawer) drawerT.restart() }
+                        // replié : ‹ + palette
+                        Text {
+                            anchors.centerIn: parent
+                            opacity: root.drawer ? 0 : 1
+                            Behavior on opacity { NumberAnimation { duration: root.md(140) } }
+                            text: "󰅁󰏘"; font.family: Appearance.font.family; font.pixelSize: 15; color: root.glow
+                            MouseArea { anchors.fill: parent; anchors.margins: -12; enabled: !root.drawer; cursorShape: Qt.PointingHandCursor; onClicked: root.openDrawer() }
+                        }
+                        // déplié : ‹ thème › · ‹ disposition › · › (replier)
+                        Row {
+                            id: drRow
+                            anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
+                            spacing: 2
+                            opacity: root.drawer ? 1 : 0
+                            visible: opacity > 0.01
+                            Behavior on opacity { NumberAnimation { duration: root.md(200) } }
+                            DrawerArrow { glyph: "󰅁"; onTap: root.cycleTheme(-1) }
+                            Text { width: 150; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+                                   text: "󰏘  " + root.theme.name; font.family: Appearance.font.family; font.pixelSize: 14; font.weight: Font.DemiBold; color: Appearance.colors.fg }
+                            DrawerArrow { glyph: "󰅂"; onTap: root.cycleTheme(1) }
+                            Rectangle { visible: root.tpl === "apps"; width: 1; height: 24; anchors.verticalCenter: parent.verticalCenter; color: ColorUtils.applyAlpha(Appearance.colors.fg, 0.15) }
+                            DrawerArrow { visible: root.tpl === "apps"; glyph: "󰅁"; onTap: root.cycleLayout(-1) }
+                            Text { visible: root.tpl === "apps"; width: 130; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignHCenter
+                                   text: root.layout[2] + "  " + root.layout[1]; font.family: Appearance.font.family; font.pixelSize: 14; font.weight: Font.DemiBold; color: Appearance.colors.fg }
+                            DrawerArrow { visible: root.tpl === "apps"; glyph: "󰅂"; onTap: root.cycleLayout(1) }
+                            DrawerArrow { glyph: "󰅂󰅂"; dim: true; onTap: root.drawer = false }
+                        }
                     }
                     Rectangle {
                         id: closeB
@@ -625,96 +683,6 @@ PanelWindow {
                         elide: Text.ElideRight; textFormat: Text.PlainText
                         font.family: Appearance.font.family; font.pixelSize: 15; font.weight: Font.DemiBold
                         color: Appearance.textOn(root.glow)
-                    }
-                }
-
-                // ── liste des thèmes (sous le bouton de l'en-tête) ──
-                Rectangle {
-                    id: themeList
-                    z: 50
-                    visible: opacity > 0.01
-                    opacity: root.themeMenu ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: root.md(160) } }
-                    x: Math.min(parent.width - width - 18, head.x + head.width - 12 - 34 - 8 - width)
-                    y: head.y + head.height + 8 - (root.themeMenu ? 0 : 8)
-                    Behavior on y { NumberAnimation { duration: root.md(180); easing.type: Easing.OutCubic } }
-                    // deux colonnes dans l'onglet Apps (thèmes | dispositions) ; hauteur bornée à la carte, molette au-delà
-                    readonly property bool two: root.tpl === "apps"
-                    readonly property real colW: 262
-                    width: (two ? colW * 2 + 14 : colW) + 16
-                    height: Math.min(thFlick.contentHeight + 16, parent.height - y - 16); radius: 16
-                    clip: true
-                    readonly property var layouts: [["grid", "Grille", "󰕰"], ["spotlight", "Spotlight", "󰍉"], ["iris", "Orbite", "󰄰"],
-                                                    ["hive", "Ruche", "󰋘"], ["coverflow", "Coverflow", "󰯉"], ["dock", "Dock", "󰍹"]]
-                    color: ColorUtils.applyAlpha(root.cardBg, 0.98)
-                    border.width: 1; border.color: ColorUtils.applyAlpha(root.glow, 0.5)
-                    MouseArea { anchors.fill: parent }
-                    Flickable {
-                        id: thFlick
-                        x: 8; y: 8; width: parent.width - 16; height: parent.height - 16
-                        contentHeight: thRowAll.implicitHeight
-                        boundsBehavior: Flickable.StopAtBounds; clip: true
-                    Row {
-                        id: thRowAll
-                        spacing: 14
-                    Column {
-                        id: thCol
-                        width: themeList.colW
-                        Text { leftPadding: 12; topPadding: 4; bottomPadding: 6; visible: themeList.two
-                               text: "THÈME"; font.family: Appearance.font.family; font.pixelSize: 11
-                               font.weight: Font.Bold; font.letterSpacing: 1.5; color: Appearance.colors.dim }
-                        Repeater {
-                            model: root.themes.filter(t => !t.hidden || t.key === root.theme.key)
-                            delegate: Rectangle {
-                                id: th
-                                required property var modelData
-                                readonly property bool on: modelData.key === root.theme.key
-                                width: thCol.width; height: 40; radius: 10
-                                color: on ? ColorUtils.applyAlpha(root.glow, 0.22) : tiMa.containsMouse ? ColorUtils.applyAlpha(Appearance.colors.fg, 0.08) : "transparent"
-                                Row {
-                                    anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
-                                    spacing: 12
-                                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 14; height: 14; radius: 7
-                                                color: th.modelData.glow || Appearance.colors.accent
-                                                border.width: 1; border.color: ColorUtils.applyAlpha("#ffffff", 0.3) }
-                                    Text { anchors.verticalCenter: parent.verticalCenter; text: th.modelData.name
-                                           font.family: Appearance.font.family; font.pixelSize: 14; color: Appearance.colors.fg }
-                                }
-                                Text { anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                                       visible: th.on; text: "󰄬"; font.family: Appearance.font.family; font.pixelSize: 15; color: root.glow }
-                                MouseArea { id: tiMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                            onClicked: root.pickTheme(th.modelData.key) }
-                            }
-                        }
-                    }
-                    Column {
-                        id: layCol
-                        visible: themeList.two
-                        width: themeList.colW
-                        // disposition des applis (menu Apps seulement)
-                        Text { leftPadding: 12; topPadding: 4; bottomPadding: 6
-                               text: "DISPOSITION DES APPLIS"; font.family: Appearance.font.family; font.pixelSize: 11
-                               font.weight: Font.Bold; font.letterSpacing: 1.5; color: Appearance.colors.dim }
-                        Repeater {
-                            model: root.tpl === "apps" ? themeList.layouts : []
-                            delegate: Rectangle {
-                                id: lay
-                                required property var modelData
-                                readonly property bool on: modelData[0] === String(Config.get("menu.apps_layout", "grid"))
-                                width: layCol.width; height: 40; radius: 10
-                                color: on ? ColorUtils.applyAlpha(root.glow, 0.22) : lMa.containsMouse ? ColorUtils.applyAlpha(Appearance.colors.fg, 0.08) : "transparent"
-                                Row { anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
-                                      spacing: 12
-                                      Text { text: lay.modelData[2]; font.family: Appearance.font.family; font.pixelSize: 15; color: root.glow }
-                                      Text { text: lay.modelData[1]; font.family: Appearance.font.family; font.pixelSize: 14; color: Appearance.colors.fg } }
-                                Text { anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                                       visible: lay.on; text: "󰄬"; font.family: Appearance.font.family; font.pixelSize: 15; color: root.glow }
-                                MouseArea { id: lMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                            onClicked: { root.themeMenu = false; Config.set("menu.apps_layout", lay.modelData[0] === "grid" ? null : lay.modelData[0]); swapAnim.restart() } }
-                            }
-                        }
-                    }
-                    }
                     }
                 }
 
@@ -854,6 +822,7 @@ PanelWindow {
                 const it = items[cur]
                 finish(keys[k], it ? (it.id || it.t) : query); e.accepted = true; return
             }
+        if (view.item && view.item.keyHook && view.item.keyHook(e)) { e.accepted = true; return }   // ex. Apps « Tableau » : épinglés
         const cols = view.item && view.item.cols ? view.item.cols : 1
         const rows = view.item && view.item.rows ? view.item.rows : 8
         const across = cols > 1 || (view.item && view.item.horizontal)
@@ -862,6 +831,10 @@ PanelWindow {
         if (tabs.length && ((e.key === Qt.Key_Backtab && (e.modifiers & Qt.ControlModifier)) || (e.modifiers & Qt.AltModifier && e.key === Qt.Key_Left))) { switchTab((ti + tabs.length - 1) % tabs.length); e.accepted = true; return }
         if ((e.modifiers & Qt.ShiftModifier) && (e.key === Qt.Key_Up || e.key === Qt.Key_Down) && view.item && view.item.scrollPreview) {
             view.item.scrollPreview(e.key === Qt.Key_Down ? 1 : -1); e.accepted = true; return
+        }
+        // COMPLETE=1 (menu commande) : Tab recopie la suggestion choisie dans la saisie, pour continuer à taper
+        if (req.complete && e.key === Qt.Key_Tab && !(e.modifiers & Qt.ShiftModifier) && items[cur]) {
+            field.text = items[cur].t + (items[cur].t.endsWith(" ") ? "" : " "); field.cursorPosition = field.text.length; e.accepted = true; return
         }
         if (e.key === Qt.Key_Escape) finish(1, "")
         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) accept(e.modifiers & Qt.ShiftModifier)
@@ -874,5 +847,19 @@ PanelWindow {
         else if (e.key === Qt.Key_PageUp) step(-cols * rows)
         else return
         e.accepted = true
+    }
+
+    component DrawerArrow: Rectangle {
+        id: da
+        property string glyph
+        property bool dim: false
+        signal tap()
+        anchors.verticalCenter: parent.verticalCenter
+        width: 34; height: 34; radius: 17
+        color: daMa.containsMouse ? ColorUtils.applyAlpha(root.glow, 0.25) : "transparent"
+        Behavior on color { ColorAnimation { duration: root.md(120) } }
+        Text { anchors.centerIn: parent; text: da.glyph; font.family: Appearance.font.family; font.pixelSize: 16
+               color: da.dim ? Appearance.colors.dim : root.glow }
+        MouseArea { id: daMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: da.tap() }
     }
 }

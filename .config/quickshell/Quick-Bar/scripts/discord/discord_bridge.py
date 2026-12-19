@@ -116,19 +116,46 @@ def pack_embeds(embeds):
     return out
 
 
+def _emoji(e):
+    """Emoji d'un composant : {"url"} pour un emoji du serveur, {"text"} pour un unicode."""
+    if not e:
+        return None
+    if e.get("id"):
+        ext = "gif" if e.get("animated") else "png"
+        return {"url": f"https://cdn.discordapp.com/emojis/{e['id']}.{ext}?size=48", "text": ""}
+    return {"url": "", "text": e.get("name", "")}
+
+
 def pack_buttons(components):
-    out = []
+    """Rangées de composants (boutons et menus déroulants), dans l'ordre de Discord."""
+    rows = []
     for row in components or []:
+        out = []
         for c in row.get("components", []):
-            if c.get("type") == 2:                     # bouton
-                emoji = (c.get("emoji") or {}).get("name", "")
+            t = c.get("type")
+            if t == 2:                                   # bouton
                 out.append({
-                    "label":     c.get("label", "") or emoji or "•",
-                    "style":     c.get("style", 2),    # 5 = lien
-                    "url":       c.get("url", ""),
+                    "kind": "button",
+                    "label": c.get("label", ""),
+                    "emoji": _emoji(c.get("emoji")),
+                    "style": c.get("style", 2),          # 5 = lien
+                    "url": c.get("url", ""),
                     "custom_id": c.get("custom_id", ""),
+                    "disabled": bool(c.get("disabled")),
                 })
-    return out
+            elif t in (3, 5, 6, 7, 8):                   # menu déroulant
+                out.append({
+                    "kind": "select",
+                    "placeholder": c.get("placeholder", "") or "Choisir…",
+                    "custom_id": c.get("custom_id", ""),
+                    "disabled": bool(c.get("disabled")),
+                    "options": [{"label": o.get("label", ""), "description": o.get("description", ""),
+                                 "emoji": _emoji(o.get("emoji")), "default": bool(o.get("default"))}
+                                for o in c.get("options", [])],
+                })
+        if out:
+            rows.append(out)
+    return rows
 
 
 def pack_message(m, self_id, parent_id="", thread_name="", hist=False):
@@ -148,7 +175,27 @@ def pack_message(m, self_id, parent_id="", thread_name="", hist=False):
         "ts": m.get("timestamp", ""),
         "self": author.get("id", "") == self_id,
         "hist": hist,
+        "reply": _reply(m.get("referenced_message")),
+        "started": _started(m.get("thread")),
     }
+
+
+def _reply(r):
+    if not r:
+        return None
+    a = r.get("author", {})
+    txt = (r.get("content") or "").replace("\n", " ")
+    if not txt and r.get("embeds"):
+        txt = r["embeds"][0].get("title") or "[embed]"
+    return {"author": a.get("global_name") or a.get("username", "?"), "text": txt[:120]}
+
+
+def _started(th):
+    """Thread ouvert depuis ce message (champ « thread » de l'API)."""
+    if not th:
+        return None
+    return {"id": th.get("id", ""), "name": th.get("name", ""),
+            "count": th.get("message_count", 0)}
 
 
 async def _get(session, headers, path):
@@ -211,21 +258,23 @@ async def trigger_download(custom_id):
         return 1
 
 
-async def history(channel_id, limit=40):
+async def history(channel_id, before="", limit=50):
     token = load_token()
     if not token:
         emit({"t": "error", "msg": "no-token"})
         return 1
     headers = {"Authorization": f"Bot {token}"}
     async with aiohttp.ClientSession() as s:
-        msgs = await _get(s, headers,
-                          f"/channels/{channel_id}/messages?limit={limit}")
+        q = f"?limit={limit}" + (f"&before={before}" if before else "")
+        msgs = await _get(s, headers, f"/channels/{channel_id}/messages{q}")
     if msgs is None:
         emit({"t": "error", "msg": "history-failed"})
         return 1
     for m in reversed(msgs):
-        emit(pack_message(m, "", hist=True))
-    emit({"t": "history-end", "channel": channel_id})
+        o = pack_message(m, "", hist=True)
+        o["older"] = bool(before)
+        emit(o)
+    emit({"t": "history-end", "channel": channel_id, "older": bool(before), "n": len(msgs)})
     return 0
 
 
@@ -239,7 +288,7 @@ async def emit_channels(session, headers):
             "pos": c.get("position", 0)}
            for c in chans if c.get("type") in TEXT_TYPES]
     out.sort(key=lambda c: c["pos"])
-    emit({"t": "channels", "list": out})
+    emit({"t": "channels", "list": out, "guild": GUILD_ID})
 
 
 async def discover_threads(session, headers, state):
@@ -247,6 +296,12 @@ async def discover_threads(session, headers, state):
     for th in (active or {}).get("threads", []):
         state["threads"][th["id"]] = (th.get("name", ""),
                                       th.get("parent_id", ""))
+    emit_threads(state)
+
+
+def emit_threads(state):
+    emit({"t": "threads", "list": [{"id": i, "name": n, "parent": p}
+                                   for i, (n, p) in state["threads"].items()]})
 
 
 async def resolve_thread(session, headers, state, cid):
@@ -284,15 +339,17 @@ async def handle_dispatch(session, headers, state, d_all):
 
     elif t in ("THREAD_CREATE", "THREAD_UPDATE"):
         state["threads"][d["id"]] = (d.get("name", ""), d.get("parent_id", ""))
-        if t == "THREAD_CREATE":
-            emit({"t": "thread", "id": d["id"], "name": d.get("name", ""),
-                  "parent": d.get("parent_id", "")})
+        if (d.get("thread_metadata") or {}).get("archived"):
+            state["threads"].pop(d["id"], None)
+        emit_threads(state)
     elif t == "THREAD_DELETE":
         state["threads"].pop(d.get("id", ""), None)
+        emit_threads(state)
     elif t == "THREAD_LIST_SYNC":
         for th in d.get("threads", []):
             state["threads"][th["id"]] = (th.get("name", ""),
                                           th.get("parent_id", ""))
+        emit_threads(state)
 
     elif t == "MESSAGE_CREATE":
         cid = d.get("channel_id", "")
@@ -360,7 +417,7 @@ def main():
         target = a[3] if len(a) >= 4 else ""
         return asyncio.run(send_message(a[2], target)) or 0 if a[2].strip() else 0
     if len(a) >= 3 and a[1] == "--history":
-        return asyncio.run(history(a[2])) or 0
+        return asyncio.run(history(a[2], a[3] if len(a) >= 4 else "")) or 0
     if len(a) >= 3 and a[1] == "--dl":
         return asyncio.run(trigger_download(a[2])) or 0
     try:

@@ -44,6 +44,10 @@ ShellRoot {
         Dashboard { onWindowVisibleChanged: Qt.callLater(() => dashboardL.alive = windowVisible) } }
     LazyLoader { id: spotifyPanelL; property bool alive: false; active: Popups.spotifyOpen || alive
         SpotifyPanel { onWindowVisibleChanged: Qt.callLater(() => spotifyPanelL.alive = windowVisible) } }
+    LazyLoader { id: githubPanelL; property bool alive: false; active: Popups.githubOpen || alive
+        GithubPanel { onWindowVisibleChanged: Qt.callLater(() => githubPanelL.alive = windowVisible) } }
+    LazyLoader { id: discordPanelL; property bool alive: false; active: Popups.discordOpen || alive
+        DiscordPanel { onWindowVisibleChanged: Qt.callLater(() => discordPanelL.alive = windowVisible) } }
     // île dynamique (services/Island.qml) et vignette de capture (services/Shots.qml) : créées à la demande
     LazyLoader { active: Island.current !== null; DynamicIsland {} }
     LazyLoader { id: shotL; property bool alive: false; active: Shots.latest !== "" || alive; ShotThumb {} }
@@ -99,6 +103,14 @@ ShellRoot {
     IpcHandler {
         target: "spotify"
         function toggle() { if (!Popups.spotifyOpen) Popups.closeAll(); Popups.spotifyOpen = !Popups.spotifyOpen }
+    }
+    IpcHandler {
+        target: "github"
+        function toggle() { if (!Popups.githubOpen) Popups.closeAll(); Popups.githubOpen = !Popups.githubOpen }
+    }
+    IpcHandler {
+        target: "discord"
+        function toggle() { if (!Popups.discordOpen) Popups.closeAll(); Popups.discordOpen = !Popups.discordOpen }
     }
     IpcHandler {
         target: "dashboard-home"

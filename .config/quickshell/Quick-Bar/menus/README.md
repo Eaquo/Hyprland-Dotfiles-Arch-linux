@@ -61,6 +61,7 @@ on_select() {              # $1 = l'id du choix (ou son texte s'il n'a pas d'id)
 | `SELECTED` | ligne choisie à l'ouverture | 0 |
 | `NO_CUSTOM=1` | interdit de valider un texte tapé qui n'est pas dans la liste | 0 |
 | `PASSWORD=1` | saisie masquée | 0 |
+| `COMPLETE=1` | ⇥ recopie la suggestion choisie dans la saisie (au lieu de passer à la suivante) | 0 |
 | `KEEP_OPEN=1` | le menu se rouvre après chaque action (le script peut le remettre à 0) | 0 |
 | `KEYS=(…)` | touches perso : `KEYS=("Control-Delete" "Alt-Delete")` → `on_key_1`, `on_key_2` | — |
 | `TABS=(…)` | onglets vers d'autres menus : `"glyphe\|libellé\|script"` | — |

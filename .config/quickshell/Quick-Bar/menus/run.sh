@@ -32,6 +32,7 @@ args=(--template "$TEMPLATE" --position "$POSITION" --script "$name")
 [ -n "$SELECTED" ]    && args+=(-selected-row "$SELECTED")
 [ "$NO_CUSTOM" = 1 ]  && args+=(-no-custom)
 [ "$PASSWORD" = 1 ]   && args+=(-password)
+[ "$COMPLETE" = 1 ]   && args+=(--complete)
 declare -F live >/dev/null && args+=(--live "'$HERE/run.sh' '$name' --live-query \"\$1\"")
 for t in "${TABS[@]}"; do args+=(--tab "$t"); done
 [ ${#TABS[@]} -gt 0 ] && args+=(--tab-current "$name")

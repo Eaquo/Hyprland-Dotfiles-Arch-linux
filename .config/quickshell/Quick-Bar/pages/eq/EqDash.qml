@@ -36,6 +36,8 @@ Item {
     function presetDeletable(name) {
         return name !== "Flat" && name !== "HP" && name !== "quickbar_eq"
     }
+    // couleur des coupes (dB négatifs) : texte de la palette, lisible sur tout fond et distinct de l'accent (hausses)
+    readonly property color neg: ColorUtils.applyAlpha(Appearance.colors.fg, 0.8)
     readonly property var freqLabels: ["32","64","125","250","500","1k","2k","4k","8k","16k"]
     readonly property string scriptPath:
         Qt.resolvedUrl("../../scripts/audio/eq_control.py").toString().replace("file://", "")
@@ -182,78 +184,75 @@ Item {
         signal moved(real v)
         signal resetReq()
 
-        width:  30
-        height: trackH + 38
+        width:  34
+        height: trackH + 44
 
+        // même échelle pour la poignée, la barre et la courbe : 0 dB au milieu de la piste
+        function yOf(v) { return (1 - (v + 12) / 24) * gs.trackH }
         function gainAt(my) {
             var ratio = 1.0 - Math.max(0, Math.min(gs.trackH, my)) / gs.trackH
             return Math.max(-12.0, Math.min(12.0, ratio * 24.0 - 12.0))
         }
 
+        // colonne surlignée au survol / pendant le réglage
+        Rectangle {
+            x: -4; y: 14; width: parent.width + 8; height: gs.trackH + 8; radius: 10
+            color: ColorUtils.applyAlpha(Appearance.colors.accent, gsMa.pressed ? 0.14 : gsMa.containsMouse ? 0.07 : 0)
+            Behavior on color { ColorAnimation { duration: Appearance.dur(120) } }
+        }
+
         Text {
-            anchors { horizontalCenter: parent.horizontalCenter; top: parent.top }
-            text: gs.value === 0 ? "·" : (gs.value > 0 ? "+" : "") + gs.value.toFixed(1)
-            font.pixelSize: 10
+            anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: -4 }
+            text: Math.abs(gs.value) < 0.05 ? "0" : (gs.value > 0 ? "+" : "") + gs.value.toFixed(1)
+            font.pixelSize: gsMa.pressed ? 15 : 13
+            font.weight: Font.Bold
             font.family:    Appearance.font.family
-            color: gs.value > 0 ? Appearance.colors.accent
-                 : gs.value < 0 ? Appearance.colors.red
-                 : ColorUtils.applyAlpha(Appearance.colors.fg, 0.20)
+            color: gs.value > 0.05 ? Appearance.colors.accent
+                 : gs.value < -0.05 ? root.neg
+                 : ColorUtils.applyAlpha(Appearance.colors.fg, 0.45)
             Behavior on color { ColorAnimation { duration: Appearance.dur(100) } }
         }
 
         Rectangle {
             id: gsTrack
-            width: 6; height: gs.trackH
-            anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 14 }
-            radius: 3
-            color: ColorUtils.applyAlpha(Appearance.colors.fg, 0.08)
+            width: 8; height: gs.trackH
+            anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 18 }
+            radius: 4
+            color: ColorUtils.applyAlpha(Appearance.colors.fg, 0.10)
 
-            Rectangle {
-                visible: gs.value > 0
+            Rectangle {                     // barre depuis 0 dB
                 width: parent.width; radius: parent.radius
-                height: Math.max(0, (gs.value / 12.0) * (gsTrack.height / 2))
-                y: gsTrack.height / 2 - height
-                color: Appearance.colors.accent; opacity: 0.85
-                Behavior on height { NumberAnimation { duration: Appearance.dur(80); easing.type: Easing.OutCubic } }
+                readonly property real y0: gs.yOf(0)
+                readonly property real y1: gs.yOf(gs.value)
+                y: Math.min(y0, y1); height: Math.abs(y1 - y0)
+                color: gs.value >= 0 ? Appearance.colors.accent : root.neg
+                opacity: 0.8
                 Behavior on y      { NumberAnimation { duration: Appearance.dur(80); easing.type: Easing.OutCubic } }
-            }
-            Rectangle {
-                visible: gs.value < 0
-                width: parent.width; radius: parent.radius
-                height: Math.max(0, (-gs.value / 12.0) * (gsTrack.height / 2))
-                y: gsTrack.height / 2
-                color: Appearance.colors.red; opacity: 0.75
                 Behavior on height { NumberAnimation { duration: Appearance.dur(80); easing.type: Easing.OutCubic } }
             }
-            Rectangle {
+            Rectangle {                     // poignée, centrée sur la valeur
+                width: 20; height: 20; radius: 10
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: gsTrack.height / 2 - 1
-                width: 10; height: 1
-                color: ColorUtils.applyAlpha(Appearance.colors.fg, 0.22)
-            }
-            Rectangle {
-                width: 16; height: 16; radius: 8
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: (1.0 - (gs.value + 12.0) / 24.0) * (gsTrack.height - height)
-                color: Math.abs(gs.value) < 0.1
-                    ? ColorUtils.applyAlpha(Appearance.colors.fg, 0.45)
-                    : Appearance.colors.accent
-                Rectangle {
-                    anchors { top: parent.top; topMargin: 2; horizontalCenter: parent.horizontalCenter }
-                    width: parent.width - 6; height: 3; radius: 1.5
-                    color: ColorUtils.applyAlpha("#ffffff", 0.25)
-                }
+                y: gs.yOf(gs.value) - height / 2
+                color: Appearance.colors.bg
+                border.width: 3
+                border.color: Math.abs(gs.value) < 0.05 ? ColorUtils.applyAlpha(Appearance.colors.fg, 0.55)
+                            : gs.value > 0 ? Appearance.colors.accent : root.neg
+                scale: gsMa.pressed ? 1.2 : gsMa.containsMouse ? 1.1 : 1
                 Behavior on y     { NumberAnimation { duration: Appearance.dur(80); easing.type: Easing.OutCubic } }
-                Behavior on color { ColorAnimation  { duration: Appearance.dur(120) } }
+                Behavior on scale { NumberAnimation { duration: Appearance.dur(120) } }
+                Behavior on border.color { ColorAnimation { duration: Appearance.dur(120) } }
             }
         }
 
         MouseArea {
-            x: gsTrack.x - 12; y: gsTrack.y
-            width: 30; height: gsTrack.height
+            id: gsMa
+            x: gsTrack.x - 13; y: gsTrack.y - 10
+            width: 34; height: gsTrack.height + 20
+            hoverEnabled: true
             cursorShape: Qt.SizeVerCursor
-            onPressed:       (ev) => gs.moved(gs.gainAt(ev.y))
-            onMouseYChanged: if (pressed) gs.moved(gs.gainAt(mouseY))
+            onPressed:       (ev) => gs.moved(gs.gainAt(ev.y - 10))
+            onMouseYChanged: if (pressed) gs.moved(gs.gainAt(mouseY - 10))
             onDoubleClicked: gs.resetReq()
             onWheel: (ev) => {
                 var step = ev.modifiers & Qt.ShiftModifier ? 0.1 : 0.5
@@ -264,9 +263,10 @@ Item {
         Text {
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
             text: gs.bottomLabel
-            font.pixelSize: 10
+            font.pixelSize: 12
+            font.weight: Font.DemiBold
             font.family:    Appearance.font.family
-            color: Appearance.colors.dim
+            color: ColorUtils.applyAlpha(Appearance.colors.fg, 0.75)
         }
     }
 
@@ -536,7 +536,7 @@ Item {
                 spacing: 20
 
                 // hauteur de piste = hauteur dispo - (texte gain + label)
-                readonly property int trkH: Math.max(80, height - 38)
+                readonly property int trkH: Math.max(80, height - 44)
 
                 // Preamp
                 GainSlider {
@@ -552,16 +552,16 @@ Item {
                 Rectangle {
                     implicitWidth: 1; implicitHeight: slidersRow.trkH
                     Layout.alignment: Qt.AlignTop
-                    Layout.topMargin: 14
+                    Layout.topMargin: 18
                     color: ColorUtils.applyAlpha(Appearance.colors.fg, 0.07)
                 }
 
                 // Échelle dB
                 Item {
-                    implicitWidth: 26
+                    implicitWidth: 30
                     implicitHeight: slidersRow.trkH
                     Layout.alignment: Qt.AlignTop
-                    Layout.topMargin: 14
+                    Layout.topMargin: 18
                     Repeater {
                         model: 5
                         Text {
@@ -569,22 +569,60 @@ Item {
                             anchors.right: parent.right
                             y: (modelData / 4.0) * slidersRow.trkH - implicitHeight / 2
                             text: { var db = 12 - modelData * 6; return db > 0 ? "+" + db : String(db) }
-                            font.pixelSize: 9
+                            font.pixelSize: 11
                             font.family:    Appearance.font.family
                             color: (12 - modelData * 6) === 0
-                                ? ColorUtils.applyAlpha(Appearance.colors.fg, 0.40)
+                                ? ColorUtils.applyAlpha(Appearance.colors.fg, 0.7)
                                 : Appearance.colors.dim
                         }
                     }
                 }
 
-                // Bandes — réparties sur la largeur restante
+                // Bandes — réparties sur la largeur restante, courbe de réponse derrière
                 Item {
+                    id: bandsArea
                     Layout.fillWidth:  true
                     Layout.fillHeight: true
+                    readonly property real gap: Math.max(6, (width - 10 * 34) / 9)
+                    Canvas {
+                        id: curve
+                        anchors.fill: parent
+                        readonly property var g: root.gains
+                        readonly property color acc: Appearance.colors.accent
+                        readonly property color fg: Appearance.colors.fg
+                        onGChanged: requestPaint()
+                        onAccChanged: requestPaint()
+                        onWidthChanged: requestPaint()
+                        onHeightChanged: requestPaint()
+                        onPaint: {
+                            const c = getContext("2d"), T = 18, H = slidersRow.trkH
+                            c.reset()
+                            const yOf = v => T + (1 - (v + 12) / 24) * H
+                            // repères ±12, ±6, 0 dB
+                            for (const db of [12, 6, 0, -6, -12]) {
+                                c.strokeStyle = Qt.rgba(fg.r, fg.g, fg.b, db === 0 ? 0.18 : 0.06)
+                                c.lineWidth = 1; c.beginPath(); c.moveTo(0, yOf(db)); c.lineTo(width, yOf(db)); c.stroke()
+                            }
+                            const pts = []
+                            for (let i = 0; i < 10; i++) pts.push([i * (34 + bandsArea.gap) + 17, yOf(g[i] || 0)])
+                            // courbe lissée (milieux + quadratiques)
+                            const path = () => {
+                                c.moveTo(pts[0][0], pts[0][1])
+                                for (let i = 1; i < pts.length - 1; i++) {
+                                    const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2
+                                    c.quadraticCurveTo(pts[i][0], pts[i][1], mx, my)
+                                }
+                                c.lineTo(pts[9][0], pts[9][1])
+                            }
+                            c.beginPath(); path(); c.lineTo(pts[9][0], yOf(0)); c.lineTo(pts[0][0], yOf(0)); c.closePath()
+                            c.fillStyle = Qt.rgba(acc.r, acc.g, acc.b, 0.12); c.fill()
+                            c.beginPath(); path()
+                            c.strokeStyle = Qt.rgba(acc.r, acc.g, acc.b, 0.85); c.lineWidth = 2.5; c.stroke()
+                        }
+                    }
                     Row {
                         width: parent.width
-                        spacing: Math.max(6, (width - 10 * 30) / 9)
+                        spacing: bandsArea.gap
                         Repeater {
                             model: 10
                             GainSlider {
